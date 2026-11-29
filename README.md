@@ -2,6 +2,10 @@
 
 A TV player for Windows, Apple Silicon Mac and Android, with its own playback controls, feed choices and window-filling theater mode. The player resolves media locally instead of loading third-party advertising pages or player scripts. Commercials encoded in a broadcast or archive recording remain.
 
+For a web deployment behind HTTPS, see [hosted player setup](docs/hosting.md).
+Hosted mode adds a shared sign-in gate while keeping desktop and Android local
+playback unchanged.
+
 ## Download
 
 Get a package from [GitHub Releases](https://github.com/charlesmbeckwith/charliflix/releases/latest).

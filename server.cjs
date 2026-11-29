@@ -7,6 +7,7 @@ const { ChannelProvider, ProviderError } = require('./lib/provider.cjs');
 const { UpdateChecker, versionMetadata } = require('./lib/updates.cjs');
 const { GuideService } = require('./lib/guide.cjs');
 const { mergeArchiveGuide } = require('./lib/guide-composition.cjs');
+const { createWebAccess, WebAccessError } = require('./lib/web-access.cjs');
 const { version } = require('./package.json');
 
 const STATIC_FILES = new Map([
@@ -31,6 +32,7 @@ function createServer(options = {}) {
   const guide = options.guide || new GuideService();
   const root = path.resolve(options.root || __dirname);
   const allowedHost = options.host || process.env.CHANNEL_ROOM_HOST || '127.0.0.1';
+  const webAccess = createWebAccess(options);
   const server = http.createServer(async (request, response) => {
     const finish = (status, body, contentType = 'application/json; charset=utf-8') => {
       response.writeHead(status, { 'Content-Type': contentType, 'Content-Length': Buffer.byteLength(body) });
@@ -44,31 +46,37 @@ function createServer(options = {}) {
     response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob: https://archive.org https://*.archive.org; worker-src 'self' blob:; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     try {
       let authority;
-      try { authority = new URL(`http://${request.headers.host || ''}`); } catch { throw new ProviderError('Invalid request host.', 'INVALID_HOST', 403); }
+      if (webAccess) authority = webAccess.authority(request);
+      else try { authority = new URL(`http://${request.headers.host || ''}`); } catch { throw new ProviderError('Invalid request host.', 'INVALID_HOST', 403); }
       const localHosts = new Set(['127.0.0.1', 'localhost', '[::1]', allowedHost.toLowerCase()]);
-      if (!localHosts.has(authority.hostname.toLowerCase()) || authority.username || authority.password || authority.pathname !== '/' || authority.search || authority.hash) {
+      if (!webAccess && (!localHosts.has(authority.hostname.toLowerCase()) || authority.username || authority.password || authority.pathname !== '/' || authority.search || authority.hash)) {
         throw new ProviderError('This server only accepts its configured local host.', 'INVALID_HOST', 403);
       }
       const origin = request.headers.origin;
       if (origin && origin !== authority.origin) throw new ProviderError('Requests from another website are blocked.', 'INVALID_ORIGIN', 403);
-      if (request.headers['sec-fetch-site'] === 'cross-site') throw new ProviderError('Requests from another website are blocked.', 'INVALID_ORIGIN', 403);
+      const url = new URL(request.url, authority.origin);
+      if (url.origin !== authority.origin) throw new ProviderError('Invalid request address.', 'INVALID_REQUEST', 400);
+      if (url.search) throw new ProviderError('Unexpected request parameters.', 'INVALID_REQUEST', 400);
+      const hostedEntryNavigation = webAccess && ['GET', 'HEAD'].includes(request.method) &&
+        request.headers['sec-fetch-mode'] === 'navigate' && request.headers['sec-fetch-dest'] === 'document' &&
+        ['/', '/index.html', '/auth/login'].includes(url.pathname);
+      const otherSite = request.headers['sec-fetch-site'] === 'cross-site' || (webAccess && request.headers['sec-fetch-site'] === 'same-site');
+      if (otherSite && !hostedEntryNavigation) throw new ProviderError('Requests from another website are blocked.', 'INVALID_ORIGIN', 403);
+      if (webAccess && await webAccess.handle(request, response, url, finish)) return;
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         response.setHeader('Allow', 'GET, HEAD');
         throw new ProviderError('Only read requests are supported.', 'METHOD_NOT_ALLOWED', 405);
       }
-      const url = new URL(request.url, authority.origin);
-      if (url.origin !== authority.origin) throw new ProviderError('Invalid request address.', 'INVALID_REQUEST', 400);
-      if (url.search) throw new ProviderError('Unexpected request parameters.', 'INVALID_REQUEST', 400);
       if (url.pathname === '/api/health') {
         return finish(200, JSON.stringify({ application: 'channel-room', version, directory: root, pid: process.pid, host: allowedHost, port: server.address()?.port }));
       }
-      if (url.pathname === '/api/version') return finish(200, JSON.stringify(versionMetadata()));
+      if (url.pathname === '/api/version') return finish(200, JSON.stringify({ ...versionMetadata(), ...(webAccess ? { hosted: true } : {}) }));
       if (url.pathname === '/api/updates') {
         if (request.method !== 'GET') {
           response.setHeader('Allow', 'GET');
           throw new ProviderError('Checking for updates requires a GET request.', 'METHOD_NOT_ALLOWED', 405);
         }
-        return finish(200, JSON.stringify(await updates.check()));
+        return finish(200, JSON.stringify(webAccess ? { currentVersion: version, status: 'current', hosted: true } : await updates.check()));
       }
       if (url.pathname === '/api/channels') {
         return finish(200, JSON.stringify({ channels: provider.listChannels() }));
@@ -111,17 +119,21 @@ function createServer(options = {}) {
         throw error;
       }
     } catch (error) {
-      const known = error instanceof ProviderError;
-      if (!known) console.error('Request failed:', error.message);
+      const known = error instanceof ProviderError || error instanceof WebAccessError;
+      if (error.status === 429) response.setHeader('Retry-After', '60');
+      if (!known) console.error('Request failed:', webAccess ? 'Internal hosted request error.' : error.message);
       return finish(known ? error.status : 500, JSON.stringify({ error: {
         code: known ? error.code : 'INTERNAL_ERROR',
         message: known ? error.message : 'The player encountered a server error. Try the channel again.',
       } }));
+    } finally {
+      webAccess?.completed(request);
     }
   });
   server.requestTimeout = 30_000;
   server.headersTimeout = 15_000;
   server.keepAliveTimeout = 5_000;
+  if (webAccess) server.maxConnections = 256;
   server.once('close', () => { provider.close?.(); updates.close?.(); guide.close?.(); });
   return server;
 }

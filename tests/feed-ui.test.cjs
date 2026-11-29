@@ -58,7 +58,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
       };
     }
     addEventListener(event, callback) { (this.listeners[event] ??= []).push(callback); }
-    emit(event, data = {}) { for (const callback of this.listeners[event] || []) callback({ target: this, ...data }); }
+    emit(event, data = {}) { let result; for (const callback of this.listeners[event] || []) result = callback({ target: this, ...data }); return result; }
     setAttribute(name, value) { this.attributes[name] = value; }
     removeAttribute(name) { delete this.attributes[name]; if (name === 'src') this.src = ''; }
     replaceChildren(...children) { this.children = children; }
@@ -155,6 +155,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
     get current() { return Hls.instances.at(-1); },
     get attempts() { return Hls.instances; },
     click: id => get(id).emit('click'),
+    emitDocument: name => { for (const callback of documentListeners[name] || []) callback(); },
     selectChannel: id => created.find(node => node.className === 'channel-card' && node.dataset.id === id).emit('click'),
     chooseFeed: feed => { get('feed-select').value = feed; get('feed-select').emit('change'); },
     fatal: (details = {}) => Hls.instances.at(-1).emit('error', { fatal: true, type: 'other', ...details }),
@@ -169,6 +170,66 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 }
 
 function timeRanges(items) { return { length:items.length,start:index=>items[index][0],end:index=>items[index][1] }; }
+
+test('fullscreen prefers the stage API and standard exit preserves custom controls',async()=>{
+  const p=await player();
+  const stage=p.get('.stage'),video=p.get('video');
+  let entered=0,exited=0,native=0;
+  stage.requestFullscreen=async()=>{entered++;p.document.fullscreenElement=stage;p.emitDocument('fullscreenchange');};
+  video.webkitEnterFullscreen=()=>{native++;};
+  p.document.exitFullscreen=async()=>{exited++;p.document.fullscreenElement=null;p.emitDocument('fullscreenchange');};
+  await p.click('fullscreen');
+  assert.equal(entered,1);assert.equal(native,0);
+  assert.equal(video.controls,false,'stage fullscreen retains the app controls');
+  assert.equal(p.get('fullscreen').attributes['aria-label'],'Exit fullscreen');
+  assert.equal(p.document.activeElement,p.get('play-toggle'));
+  await p.click('fullscreen');
+  assert.equal(exited,1);assert.equal(video.controls,false);
+  assert.equal(p.get('fullscreen').attributes['aria-label'],'Enter fullscreen');
+});
+
+test('iPhone native fullscreen supports its own enter, system exit and button exit events',async()=>{
+  const p=await player();
+  const video=p.get('video');
+  let entered=0,exited=0;
+  p.document.fullscreenEnabled=false;
+  p.get('.stage').requestFullscreen=()=>{throw new Error('Unavailable standard API must not be called');};
+  video.webkitEnterFullscreen=()=>{assert.equal(video.controls,true);entered++;video.webkitDisplayingFullscreen=true;video.emit('webkitbeginfullscreen');};
+  video.webkitExitFullscreen=()=>{exited++;video.webkitDisplayingFullscreen=false;video.emit('webkitendfullscreen');};
+  await p.click('fullscreen');
+  assert.equal(entered,1);assert.equal(video.controls,true);
+  assert.equal(p.get('fullscreen').attributes['aria-label'],'Exit fullscreen');
+  video.webkitDisplayingFullscreen=false;video.emit('webkitendfullscreen');
+  assert.equal(video.controls,false,'native Done restores the app controls');
+  assert.equal(p.get('fullscreen').attributes['aria-label'],'Enter fullscreen');
+  await p.click('fullscreen');await p.click('fullscreen');
+  assert.equal(entered,2);assert.equal(exited,1);assert.equal(video.controls,false);
+  assert.equal(p.get('fullscreen').attributes['aria-label'],'Enter fullscreen');
+});
+
+test('video element fullscreen falls back when the stage API is absent',async()=>{
+  const p=await player();
+  const video=p.get('video');
+  video.requestFullscreen=async()=>{assert.equal(video.controls,true);p.document.fullscreenElement=video;p.emitDocument('fullscreenchange');};
+  await p.click('fullscreen');
+  assert.equal(video.controls,true);
+  assert.equal(p.get('fullscreen').attributes['aria-label'],'Exit fullscreen');
+  p.document.fullscreenElement=null;p.emitDocument('fullscreenchange');
+  assert.equal(video.controls,false);
+  assert.equal(p.get('fullscreen').attributes['aria-label'],'Enter fullscreen');
+});
+
+test('fullscreen rejection restores controls and reports failure without rejecting the click',async()=>{
+  for(const method of ['requestFullscreen','webkitEnterFullscreen']){
+    const p=await player();
+    const video=p.get('video');
+    video[method]=async()=>{throw new Error('Fullscreen denied');};
+    await assert.doesNotReject(p.click('fullscreen'));
+    assert.equal(video.controls,false);
+    assert.equal(p.get('fullscreen').attributes['aria-label'],'Enter fullscreen');
+    assert.equal(p.get('playback-note').textContent,'Fullscreen needs an active browser window');
+  }
+});
 
 test('manual feed preferences remain independent per channel and preserve audio and theater', async () => {
   const p = await player([channel(), channel('310')], {

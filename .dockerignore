@@ -1,0 +1,16 @@
+# Build context is an allowlist. Native builds, credentials, Git metadata and
+# local runtime/verification files never enter the Docker build context.
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!server.cjs
+!lib/
+!lib/*.cjs
+!config/
+!config/*.json
+!public/
+!public/*.html
+!public/*.js
+!public/*.css
+!public/*.svg

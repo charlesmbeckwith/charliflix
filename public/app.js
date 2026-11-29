@@ -5,9 +5,11 @@
   const releasePrefix = 'https://github.com/charlesmbeckwith/charliflix/releases/tag/v';
   function isReleaseUrl(value) { return typeof value === 'string' && value.startsWith(releasePrefix) && /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(value.slice(releasePrefix.length)); }
   const updateBridge=window.charliflixUpdates||window.chrome?.webview;
+  let hostedMode=false;
   let nativeUpdateMode=false;
   let nativeUpdateReady=false;
   function receiveUpdate(event) {
+    if(hostedMode)return;
     const data=event?.data;
     if(!data||data.type!=='charliflix-updater'||typeof data.status!=='string'||data.status==='unsupported')return;
     if(!['idle','checking','current','no-release','downloading','ready','restarting','available-manual','error'].includes(data.status))return;
@@ -43,6 +45,7 @@
     updateBridge.postMessage({type:'charliflix-updater',action:'restart'});
   });
   $('check-updates').addEventListener('click', async () => {
+    if(hostedMode)return;
     if(nativeUpdateMode){updateBridge.postMessage({type:'charliflix-updater',action:'check'});return;}
     const button = $('check-updates');
     button.disabled = true;
@@ -70,7 +73,21 @@
   });
   fetch('/api/version').then(response => { if (!response.ok) throw new Error('Version unavailable.'); return response.json(); }).then(data => {
     if (typeof data.version === 'string' && /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(data.version)) $('app-version').textContent = `v${data.version}`;
+    if(data.hosted===true){hostedMode=true;$('check-updates').hidden=true;$('sign-out').hidden=false;$('update-result').hidden=true;}
   }).catch(() => {});
+  $('sign-out').addEventListener('click',async()=>{
+    if(!hostedMode)return;
+    const button=$('sign-out');button.disabled=true;
+    try {
+      const response=await fetch('/auth/logout',{method:'POST',credentials:'same-origin'});
+      if(!response.ok&&response.status!==401)throw new Error('Sign-out unavailable');
+      window.location.assign('/auth/login');
+    } catch {
+      button.disabled=false;$('update-result').hidden=false;
+      $('update-message').textContent='Couldn’t sign out. Try again.';
+      $('open-release').hidden=true;$('restart-update').hidden=true;
+    }
+  });
   const initials = { '339':'CN', '310':'CC', '317':'FX', '298':'FXX', '303':'AMC', '51':'abc', '52':'CBS', '53':'NBC', '54':'FOX', '210':'PBS', '300':'CW', '1054':'[as]' };
   const names = { '339':'Cartoon Network', '310':'Comedy Central', '317':'FX', '298':'FXX', '303':'AMC', '51':'ABC', '52':'CBS', '53':'NBC', '54':'FOX', '210':'PBS', '300':'CW' };
   const state = { channels:[], selected:null, hls:null, started:false, retries:0, mediaRecoveries:0, generation:0, retryTimer:null, stallTimer:null, muted:false, volume:0.75, feed:null, attemptedFeeds:new Set(), feedChoices:Object.create(null), fallbackFrom:'', startupDelay:35000, receivedPlayback:false, recoverableStall:false, lastTime:0, lastProgressAt:0 };
@@ -438,8 +455,30 @@
   controls.addEventListener('focusin',showTheaterControls);
   controls.addEventListener('focusout',showTheaterControls);
   controls.addEventListener('pointerleave',showTheaterControls);
-  $('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(stage.requestFullscreen)await stage.requestFullscreen();else{video.controls=true;await video.requestFullscreen();}}catch{video.controls=false;$('playback-note').textContent='Fullscreen needs an active browser window';}});
-  document.addEventListener('fullscreenchange',()=>{video.controls=document.fullscreenElement===video;$('fullscreen').setAttribute('aria-label',document.fullscreenElement?'Exit fullscreen':'Enter fullscreen');if(document.fullscreenElement===stage)$('play-toggle').focus();showTheaterControls();});
+  let nativeFullscreen=false;
+  function updateFullscreenControls() {
+    const native=nativeFullscreen||video.webkitDisplayingFullscreen===true;
+    video.controls=document.fullscreenElement===video||native;
+    $('fullscreen').setAttribute('aria-label',document.fullscreenElement||native?'Exit fullscreen':'Enter fullscreen');
+    if(document.fullscreenElement===stage)$('play-toggle').focus();
+    showTheaterControls();
+  }
+  $('fullscreen').addEventListener('click',async()=>{
+    try {
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else if(nativeFullscreen||video.webkitDisplayingFullscreen===true)await video.webkitExitFullscreen();
+      else if(document.fullscreenEnabled!==false&&typeof stage.requestFullscreen==='function')await stage.requestFullscreen();
+      else if(document.fullscreenEnabled!==false&&typeof video.requestFullscreen==='function'){video.controls=true;await video.requestFullscreen();}
+      else if(typeof video.webkitEnterFullscreen==='function'){video.controls=true;await video.webkitEnterFullscreen();}
+      else throw new Error('Fullscreen unavailable');
+    } catch {
+      updateFullscreenControls();
+      $('playback-note').textContent='Fullscreen needs an active browser window';
+    }
+  });
+  document.addEventListener('fullscreenchange',updateFullscreenControls);
+  video.addEventListener('webkitbeginfullscreen',()=>{nativeFullscreen=true;updateFullscreenControls();});
+  video.addEventListener('webkitendfullscreen',()=>{nativeFullscreen=false;updateFullscreenControls();});
   function playbackStarted() {
     // First playback needs a fresh deadline even after a long metadata load or seek.
     // Repeated media events at the same position must not extend a stalled feed.
