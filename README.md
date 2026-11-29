@@ -28,6 +28,8 @@ Live-feed manual attempts have up to 35 seconds to start. Automatic fallback att
 
 **Theater** fills the app window. Press **T** to toggle it or **Escape** to leave. **M** toggles mute. Fullscreen fills the monitor. Volume, mute and theater settings survive feed changes.
 
+**Web picture-in-picture:** start a channel, then use **Picture-in-picture** beside Fullscreen to watch in a floating video window where the browser supports it. On iPhone, use a regular Safari tab. Home Screen web apps and embedded browsers can block PiP even when Safari supports it; the player checks the loaded video's actual capability. Safari's native video fullscreen may also offer its own PiP control. Automatic entry when switching apps is controlled by iOS. Actual iPhone floating-window/background behavior still needs device confirmation.
+
 The player fits the available window space while keeping the video's proportions. The lineup scrolls independently, so browsing channels keeps the video and controls in place. In narrow windows the lineup moves below the player and keeps its own scroll area.
 
 The lineup includes Cartoon Network, Comedy Central, FX, FXX, AMC, Adult Swim Archive and generic ABC, CBS, NBC, FOX and CW feeds. Network feeds are not guaranteed to be your local affiliates. PBS is currently disabled.

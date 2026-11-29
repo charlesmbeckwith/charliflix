@@ -19,7 +19,7 @@ function fixture(initial={},options={}) {
   const document={getElementById:get,documentElement:{dataset:{}},querySelectorAll:()=>choices,activeElement:get('open-settings')};
   let entries=options.entries||[],listener,clears=0;
   const history={getEntries:()=>entries,subscribe:callback=>{listener=callback;return()=>{listener=null;};},clear(){clears++;if(options.clearFails)return{ok:false};entries=[];listener?.();return{ok:true};}};
-  const settings=create({document,android:options.android!==false,history,storage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>{if(options.storageFails)throw new Error('Storage full');storage.set(key,value);}}});
+  const settings=create({document,android:options.android!==false,onPictureInPictureChange:options.onPictureInPictureChange,history,storage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>{if(options.storageFails)throw new Error('Storage full');storage.set(key,value);}}});
   return{get,choices,document,storage,settings,get clears(){return clears;},setEntries(value){entries=value;listener?.();},click:id=>get(id).emit('click')};
 }
 
@@ -65,6 +65,19 @@ test('settings open and Back-compatible close preserve focus and do not modify p
   const cancel=p.get('settings-dialog').emit('cancel');
   assert.equal(cancel.defaultPrevented,true);
   assert.equal(p.settings.isOpen(),false);
+});
+
+test('browser PiP capability exposes the existing preference and notifies changes without changing its storage key',()=>{
+  const changes=[];
+  const p=fixture({}, {android:false,onPictureInPictureChange:value=>changes.push(value)});
+  assert.equal(p.get('settings-pip-section').hidden,true);
+  p.settings.setPictureInPictureSupported(true);
+  assert.equal(p.get('settings-pip-section').hidden,false);
+  p.settings.setPictureInPictureEnabled(false);
+  assert.deepEqual(changes,[false]);assert.equal(p.storage.get(PIP_KEY),'false');
+  p.settings.setPictureInPictureSupported(false);
+  assert.equal(p.get('settings-pip-section').hidden,true);
+  assert.equal(p.settings.isPictureInPictureEnabled(),false);
 });
 
 test('watched history updates its count and clearing requires the explicit confirmation action',()=>{

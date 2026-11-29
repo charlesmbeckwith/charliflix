@@ -28,6 +28,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
   const timers = new Map();
   const storage = new Map(Object.entries(stored));
   const documentListeners = {};
+  const windowListeners = {};
   const requests = [];
   let timerId = 0;
   let clock = 100000;
@@ -94,7 +95,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
     isOpen() { return this.opened; },
     toggle() { this.opened = !this.opened; this.toggles++; },
     close() { this.opened = false; this.closes++; },
-    destroy() {},
+    destroy() { this.destroyed=true; },
   };
   let guideOptions;
 
@@ -116,7 +117,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 
   const context = {
     document, Hls, console, URL, AbortController,
-    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, addEventListener() {}, CharliflixHistory:options.history, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
+    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixHistory:options.history, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, init = {}) => {
       requests.push({ url, ...init });
@@ -151,11 +152,13 @@ async function player(channels = [channel()], stored = {}, options = {}) {
     suspend: () => context.window.charliflixSuspend(),
     nativeState: () => context.window.charliflixAndroidState(),
     setPip: enabled => context.window.charliflixSetPictureInPicture(enabled),
+    preferenceChanged: () => context.window.charliflixPictureInPicturePreferenceChanged(),
     programmes: values => guideOptions.onCurrentProgrammes(values),
     get current() { return Hls.instances.at(-1); },
     get attempts() { return Hls.instances; },
     click: id => get(id).emit('click'),
-    emitDocument: name => { for (const callback of documentListeners[name] || []) callback(); },
+    emitDocument: (name,event={}) => { for (const callback of documentListeners[name] || []) callback(event); },
+    emitWindow: (name,event={}) => { for (const callback of windowListeners[name] || []) callback(event); },
     selectChannel: id => created.find(node => node.className === 'channel-card' && node.dataset.id === id).emit('click'),
     chooseFeed: feed => { get('feed-select').value = feed; get('feed-select').emit('change'); },
     fatal: (details = {}) => Hls.instances.at(-1).emit('error', { fatal: true, type: 'other', ...details }),
@@ -831,6 +834,145 @@ test('native PiP hooks report eligibility, keep theater preference independent a
   assert.equal(p.body.classList.contains('theater-mode'), true, 'PiP never overwrites the saved theater setting');
   assert.equal(p.storage.get('channel-room:theater'), 'true');
   video.pause(); assert.equal(p.nativeState().playing, false);
+});
+
+test('WebKit PiP rechecks metadata support, respects its veto and preserves the main-page controls',async()=>{
+  const p=await player([channel()],{}, {navigator:{maxTouchPoints:1,standalone:true}});
+  const video=p.get('video'),modes=[];
+  let supported=false,standardCalls=0;
+  video.webkitPresentationMode='inline';
+  video.webkitSupportsPresentationMode=()=>supported;
+  video.webkitSetPresentationMode=mode=>{modes.push(mode);video.webkitPresentationMode=mode;video.emit('webkitpresentationmodechanged');};
+  p.document.pictureInPictureEnabled=true;video.requestPictureInPicture=async()=>{standardCalls++;};
+  p.click('start-watching');p.playing();
+  assert.equal(p.get('picture-in-picture').hidden,false);
+  assert.equal(p.get('picture-in-picture').disabled,true);
+  assert.match(p.get('playback-note').textContent,/Home Screen app.*Safari/);
+  await p.click('picture-in-picture');
+  assert.equal(standardCalls,0,'a false WebKit probe must veto the misleading standard API');
+  supported=true;video.emit('loadedmetadata');
+  assert.equal(p.get('picture-in-picture').disabled,false);
+  const hls=p.current;const source=video.src;
+  p.click('theater');await p.click('picture-in-picture');
+  assert.deepEqual(modes,['picture-in-picture']);
+  assert.equal(p.body.classList.contains('web-picture-in-picture'),true);
+  assert.equal(p.body.classList.contains('picture-in-picture'),false,'browser PiP must not hide the page controls');
+  assert.equal(p.get('picture-in-picture').hidden,false);
+  assert.equal(p.get('picture-in-picture').attributes['aria-pressed'],'true');
+  video.emit('webkitendfullscreen');
+  assert.equal(p.body.classList.contains('web-picture-in-picture'),true,'ending fullscreen during the PiP handoff is not a PiP exit');
+  await p.click('picture-in-picture');
+  assert.deepEqual(modes,['picture-in-picture','inline']);
+  assert.equal(p.body.classList.contains('web-picture-in-picture'),false);
+  assert.equal(p.body.classList.contains('theater-mode'),true);
+  assert.equal(p.current,hls);assert.equal(hls.destroyed,undefined);assert.equal(video.src,source);
+});
+
+test('standard PiP reflects native events and the saved preference without affecting playback',async()=>{
+  let enabled=true,exits=0;
+  const p=await player([channel()],{}, {settings:{isPictureInPictureEnabled:()=>enabled}});
+  const video=p.get('video');video.autoPictureInPicture=false;
+  p.document.pictureInPictureEnabled=true;
+  video.requestPictureInPicture=async()=>{p.document.pictureInPictureElement=video;video.emit('enterpictureinpicture');};
+  p.document.exitPictureInPicture=async()=>{exits++;p.document.pictureInPictureElement=null;video.emit('leavepictureinpicture');};
+  p.click('start-watching');p.playing();
+  const hls=p.current;
+  assert.equal(video.autoPictureInPicture,true,'automatic PiP is only an optional platform hint');
+  await p.click('picture-in-picture');
+  assert.equal(p.get('picture-in-picture').attributes['aria-label'],'Exit picture in picture');
+  assert.equal(p.body.classList.contains('picture-in-picture'),false);
+  enabled=false;p.preferenceChanged();await p.flush();
+  assert.equal(exits,1);assert.equal(p.document.pictureInPictureElement,null);
+  assert.equal(p.get('picture-in-picture').disabled,true);
+  assert.equal(video.autoPictureInPicture,false);
+  assert.equal(video.paused,false);assert.equal(hls.destroyed,undefined);
+});
+
+test('PiP rejection stays recoverable and never claims a floating window was opened',async()=>{
+  const p=await player(),video=p.get('video');
+  p.document.pictureInPictureEnabled=true;
+  video.requestPictureInPicture=async()=>{throw new Error('Not permitted');};
+  p.click('start-watching');p.playing();
+  await assert.doesNotReject(p.click('picture-in-picture'));
+  assert.equal(p.get('picture-in-picture').attributes['aria-pressed'],'false');
+  assert.equal(p.get('picture-in-picture').disabled,false);
+  assert.match(p.get('playback-note').textContent,/isn’t available right now/);
+  assert.equal(p.current.destroyed,undefined);assert.equal(video.paused,false);
+});
+
+test('Apple touch fullscreen uses the native video presentation while desktop keeps stage fullscreen',async()=>{
+  const p=await player([channel()],{}, {navigator:{maxTouchPoints:1}}),video=p.get('video');
+  let native=0,stage=0;
+  video.webkitSetPresentationMode=()=>{};
+  video.webkitEnterFullscreen=()=>{native++;video.webkitPresentationMode='fullscreen';video.emit('webkitbeginfullscreen');};
+  p.get('.stage').requestFullscreen=async()=>{stage++;};
+  await p.click('fullscreen');
+  assert.equal(native,1);assert.equal(stage,0);assert.equal(video.controls,true);
+});
+
+test('hidden playback and delayed progress events cannot falsely advance a healthy feed',async()=>{
+  const p=await player();p.click('start-watching');p.playing();
+  const hls=p.current,video=p.get('video');
+  p.document.hidden=true;p.emitDocument('visibilitychange');
+  p.elapse(120000);
+  assert.equal(p.attempts.length,1);assert.equal(hls.destroyed,undefined);
+  p.document.hidden=false;p.emitDocument('visibilitychange');
+  p.elapse(24999);assert.equal(p.attempts.length,1);
+  video.currentTime=8;p.elapse(1);
+  assert.equal(p.attempts.length,1,'the timer must notice actual playback before a delayed timeupdate event');
+  p.elapse(25000);assert.equal(p.attempts.length,2,'a genuine visible stall still tries the next feed');
+});
+
+test('BFCache and active PiP retain the engine and guide while ordinary unload cleans up',async()=>{
+  const p=await player([channel()],{}, {guide:true});p.click('start-watching');p.playing();
+  const hls=p.current,video=p.get('video');
+  p.emitWindow('pagehide',{persisted:true});
+  assert.equal(hls.destroyed,undefined);assert.equal(p.guide.destroyed,undefined);
+  p.emitWindow('pageshow',{persisted:true});
+  p.document.pictureInPictureElement=video;video.emit('enterpictureinpicture');
+  p.emitWindow('pagehide',{persisted:false});
+  assert.equal(hls.destroyed,undefined);assert.equal(p.guide.destroyed,undefined);
+  p.document.pictureInPictureElement=null;video.emit('leavepictureinpicture');
+  video.pause();p.emitDocument('visibilitychange');p.emitWindow('pageshow',{persisted:true});p.elapse(120000);
+  assert.equal(p.attempts.length,1,'returning to a paused page must not resume or retry playback');
+  assert.equal(video.paused,true);
+  p.emitWindow('pagehide',{persisted:false});
+  assert.equal(hls.destroyed,true);assert.equal(p.guide.destroyed,true);
+});
+
+test('retained pages keep their pending HLS reconnect and a pending PiP handoff retains the source',async()=>{
+  const p=await player();p.click('start-watching');p.playing();const hls=p.current;
+  p.fatal({type:'network',details:'fragLoadError'});
+  p.emitWindow('pagehide',{persisted:true});p.elapse(1500);
+  assert.equal(hls.restarts,1);assert.equal(hls.destroyed,undefined);
+  let resolve;
+  const video=p.get('video');p.document.pictureInPictureEnabled=true;
+  video.requestPictureInPicture=()=>new Promise(done=>{resolve=done;});
+  const entering=p.click('picture-in-picture');
+  p.emitWindow('pagehide',{persisted:false});
+  assert.equal(hls.destroyed,undefined,'pagehide can precede the native PiP event');
+  p.document.pictureInPictureElement=video;video.emit('enterpictureinpicture');resolve();await entering;
+  assert.equal(p.get('picture-in-picture').attributes['aria-pressed'],'true');
+});
+
+test('WebKit void entry retains a brief handoff window until its presentation event or deadline',async()=>{
+  for(const completed of [true,false]){
+    const p=await player(),video=p.get('video');
+    video.webkitPresentationMode='inline';video.webkitSupportsPresentationMode=()=>true;
+    video.webkitSetPresentationMode=()=>{};
+    p.click('start-watching');p.playing();const hls=p.current;
+    await p.click('picture-in-picture');
+    p.emitWindow('pagehide',{persisted:false});
+    assert.equal(hls.destroyed,undefined,'a void return does not mean native entry has completed');
+    if(completed){
+      video.webkitPresentationMode='picture-in-picture';video.emit('webkitpresentationmodechanged');
+      p.elapse(10001);p.emitWindow('pagehide',{persisted:false});
+      assert.equal(hls.destroyed,undefined,'confirmed PiP remains active beyond the handoff deadline');
+    }else{
+      p.elapse(10001);p.emitWindow('pagehide',{persisted:false});
+      assert.equal(hls.destroyed,true,'an unconfirmed handoff cannot prevent teardown indefinitely');
+    }
+  }
 });
 
 

@@ -9,6 +9,7 @@
     const history=options.history;
     const get=id=>document?.getElementById(id);
     let theme='teal',pip=true,previousFocus=null;
+    let pipSupported=Boolean(options.android||options.pictureInPictureSupported);
     try { const saved=storage?.getItem(THEME_KEY);if(THEMES.includes(saved))theme=saved;pip=storage?.getItem(PIP_KEY)!=='false'; } catch {}
     const dialog=get('settings-dialog');
     function notice(message) { const node=get('settings-status');if(node)node.textContent=message; }
@@ -17,6 +18,7 @@
       if(document?.documentElement)document.documentElement.dataset.theme=theme;
       for(const button of document?.querySelectorAll('[data-theme-choice]')||[])button.setAttribute('aria-pressed',String(button.dataset.themeChoice===theme));
       if(get('settings-pip'))get('settings-pip').checked=pip;
+      if(get('settings-pip-section'))get('settings-pip-section').hidden=!pipSupported;
     }
     function updateHistory() {
       let count=0;
@@ -29,7 +31,8 @@
       if(!THEMES.includes(value))return false;
       theme=value;paint();notice('');save(THEME_KEY,value);return true;
     }
-    function setPictureInPictureEnabled(value) { pip=Boolean(value);paint();notice('');save(PIP_KEY,String(pip)); }
+    function setPictureInPictureEnabled(value) { pip=Boolean(value);paint();notice('');save(PIP_KEY,String(pip));options.onPictureInPictureChange?.(pip); }
+    function setPictureInPictureSupported(value) { pipSupported=Boolean(options.android||value);paint(); }
     function close() {
       if(!dialog?.open)return false;
       dialog.close();
@@ -48,7 +51,6 @@
     get('close-settings')?.addEventListener('click',close);
     dialog?.addEventListener('cancel',event=>{event.preventDefault();close();});
     get('settings-pip')?.addEventListener('change',event=>setPictureInPictureEnabled(event.target.checked));
-    if(get('settings-pip-section'))get('settings-pip-section').hidden=!options.android;
     get('settings-clear-history')?.addEventListener('click',()=>{get('settings-clear-confirm').hidden=false;get('settings-cancel-clear')?.focus();});
     get('settings-cancel-clear')?.addEventListener('click',()=>{get('settings-clear-confirm').hidden=true;get('settings-clear-history')?.focus();});
     get('settings-confirm-clear')?.addEventListener('click',()=>{
@@ -57,11 +59,11 @@
     });
     const unsubscribe=history?.subscribe?.(updateHistory);
     paint();updateHistory();
-    return Object.freeze({open,close,toggle:()=>dialog?.open?close():open(),isOpen:()=>Boolean(dialog?.open),getTheme:()=>theme,setTheme,isPictureInPictureEnabled:()=>pip,setPictureInPictureEnabled,refreshHistory:updateHistory,destroy:()=>unsubscribe?.()});
+    return Object.freeze({open,close,toggle:()=>dialog?.open?close():open(),isOpen:()=>Boolean(dialog?.open),getTheme:()=>theme,setTheme,isPictureInPictureEnabled:()=>pip,setPictureInPictureEnabled,setPictureInPictureSupported,refreshHistory:updateHistory,destroy:()=>unsubscribe?.()});
   }
   if(typeof module==='object'&&module.exports)module.exports={create,THEMES,THEME_KEY,PIP_KEY};
   else {
     let storage;try{storage=window.localStorage;}catch{}
-    window.CharliflixSettings=create({document,storage,history:window.CharliflixHistory,android:/CharliflixAndroid\//.test(window.navigator?.userAgent||'')});
+    window.CharliflixSettings=create({document,storage,history:window.CharliflixHistory,android:/CharliflixAndroid\//.test(window.navigator?.userAgent||''),onPictureInPictureChange:()=>window.charliflixPictureInPicturePreferenceChanged?.()});
   }
 })();
