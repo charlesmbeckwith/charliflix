@@ -93,7 +93,9 @@
   const state = { channels:[], selected:null, hls:null, started:false, retries:0, mediaRecoveries:0, generation:0, retryTimer:null, stallTimer:null, muted:false, volume:0.75, feed:null, attemptedFeeds:new Set(), feedChoices:Object.create(null), fallbackFrom:'', startupDelay:35000, receivedPlayback:false, recoverableStall:false, lastTime:0, lastProgressAt:0 };
   let archivePlayback=null, archiveController=null, archiveTimer=null;
   let nativeSuspended=false;
-  let pictureInPicture=false, currentProgrammes={}, watchSample=null;
+  let pictureInPicture=false, webPictureInPicture=false, pipBusy=false, pipEntryDeadline=0, currentProgrammes={}, watchSample=null;
+  const pipButton=$('picture-in-picture');
+  const androidNative=/CharliflixAndroid\//.test(window.navigator?.userAgent||'');
   let sessionStart=null, archiveShifted=false, seekFeedbackTimer=null, tap=null, pointerStart=null, lastTouchSeek=-Infinity;
   let mediaAnchor=null;
   const rewindLimit=300;
@@ -118,11 +120,76 @@
       videoWidth:video.videoWidth||0,videoHeight:video.videoHeight||0,
       rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height},viewportWidth:window.innerWidth,viewportHeight:window.innerHeight};
   };
-  window.charliflixSetPictureInPicture=enabled=>{
+  window.charliflixSetPictureInPicture=(enabled,options={})=>{
     pictureInPicture=enabled===true;
+    webPictureInPicture=pictureInPicture&&options.native===false;
     if(pictureInPicture){window.CharliflixSettings?.close();for(let i=0;i<2&&guideController?.isOpen();i++)guideController.close();}
-    document.body.classList.toggle('picture-in-picture',pictureInPicture);
+    document.body.classList.toggle('picture-in-picture',pictureInPicture&&!webPictureInPicture);
+    document.body.classList.toggle('web-picture-in-picture',webPictureInPicture);
     if(!pictureInPicture)window.CharliflixScrollText?.refresh();
+    updatePictureInPictureControl();
+  };
+  function browserPictureInPictureActive() { return webPictureInPicture||document.pictureInPictureElement===video||video.webkitPresentationMode==='picture-in-picture'; }
+  function appleTouchPresentation() { return typeof video.webkitSetPresentationMode==='function'&&((window.navigator?.maxTouchPoints||0)>0||'ontouchstart' in window); }
+  function pictureInPictureHint() {
+    const standalone=window.navigator?.standalone===true||window.matchMedia?.('(display-mode: standalone)')?.matches===true;
+    return standalone&&appleTouchPresentation()&&state.receivedPlayback&&!pictureInPictureSupport().backend?'Picture-in-picture isn’t available in this Home Screen app. Open Charliflix in Safari.':'';
+  }
+  function pictureInPictureSupport() {
+    if(androidNative)return {available:false,backend:null};
+    const webkit=typeof video.webkitSetPresentationMode==='function';
+    const standard=typeof video.requestPictureInPicture==='function';
+    const available=webkit||standard;
+    if(typeof video.webkitSupportsPresentationMode==='function'){
+      try{if(!video.webkitSupportsPresentationMode('picture-in-picture'))return {available,backend:null};}
+      catch{return {available,backend:null};}
+    }
+    return {available,backend:webkit?'webkit':standard&&document.pictureInPictureEnabled===true?'standard':null};
+  }
+  function updatePictureInPictureControl() {
+    const support=pictureInPictureSupport(),active=browserPictureInPictureActive();
+    const enabled=window.CharliflixSettings?.isPictureInPictureEnabled()!==false;
+    pipButton.hidden=!support.available;
+    pipButton.disabled=pipBusy||!active&&(!enabled||!support.backend||!state.started||!state.receivedPlayback||video.readyState<1||Boolean(video.error));
+    pipButton.setAttribute('aria-pressed',String(active));
+    pipButton.setAttribute('aria-label',active?'Exit picture in picture':'Enter picture in picture');
+    pipButton.title=active?'Return video to this window':!enabled?'Picture in picture is turned off in Settings':pictureInPictureHint()||(!support.backend?'Picture in picture is unavailable for this video or browser':'Picture in picture');
+    if(pictureInPictureHint()&&enabled&&document.body.dataset.playback==='playing')$('playback-note').textContent=pictureInPictureHint();
+    window.CharliflixSettings?.setPictureInPictureSupported?.(androidNative||support.available);
+    if('autoPictureInPicture' in video)try{video.autoPictureInPicture=enabled;}catch{}
+  }
+  async function setBrowserPictureInPicture(enabled) {
+    if(pipBusy||androidNative)return;
+    const active=browserPictureInPictureActive();
+    if(active===enabled)return;
+    const support=pictureInPictureSupport();
+    if(enabled&&(!support.backend||window.CharliflixSettings?.isPictureInPictureEnabled()===false))return;
+    pipBusy=true;pipEntryDeadline=enabled?Date.now()+10000:0;updatePictureInPictureControl();
+    let accepted=false;
+    try {
+      if(!enabled){
+        if(video.webkitPresentationMode==='picture-in-picture'&&typeof video.webkitSetPresentationMode==='function')await video.webkitSetPresentationMode('inline');
+        else if(typeof document.exitPictureInPicture==='function')await document.exitPictureInPicture();
+        else throw new Error('Picture in picture unavailable');
+      } else if(support.backend==='webkit')await video.webkitSetPresentationMode('picture-in-picture');
+      else {
+        if(document.fullscreenElement)await document.exitFullscreen();
+        await video.requestPictureInPicture();
+      }
+      accepted=enabled;
+    } catch {
+      $('playback-note').textContent=enabled?'Picture in picture isn’t available right now. Try Safari or your browser’s video controls.':'Couldn’t close picture in picture. Use the floating window’s controls.';
+    } finally {
+      pipBusy=false;
+      // WebKit returns void before its native presentation event can arrive.
+      if(!accepted||browserPictureInPictureActive())pipEntryDeadline=0;
+      updatePictureInPictureControl();
+    }
+  }
+  pipButton.addEventListener('click',()=>setBrowserPictureInPicture(!browserPictureInPictureActive()));
+  window.charliflixPictureInPicturePreferenceChanged=()=>{
+    updatePictureInPictureControl();
+    if(window.CharliflixSettings?.isPictureInPictureEnabled()===false){pipEntryDeadline=0;if(browserPictureInPictureActive())void setBrowserPictureInPicture(false);}
   };
   function clearArchive() { clearTimeout(archiveTimer);archiveTimer=null;archiveController?.abort();archiveController=null;archivePlayback=null;archiveShifted=false; }
   function archiveExpired() { return archivePlayback && !archiveShifted && Date.now()-archivePlayback.receivedAt >= archivePlayback.endsAt-archivePlayback.serverTime; }
@@ -239,6 +306,7 @@
     if(document.body.dataset.playback==='playing'){
       $('state-text').textContent=delayed?'Delayed':archivePlayback?'Archive':'Live';
       $('playback-note').textContent=delayed?`${Math.round(livePosition()-position)} seconds behind live · ${feedLabel()}`:archivePlayback?`${archivePlayback.programTitle} · Charliflix rotation`:`Watching live · ${feedLabel()}`;
+      if(pictureInPictureHint()&&window.CharliflixSettings?.isPictureInPictureEnabled()!==false)$('playback-note').textContent=pictureInPictureHint();
     }
   }
   function seekFeedback(message,direction) {
@@ -319,9 +387,15 @@
   function playbackDelay() { return state.selected?.playbackType==='file'?60000:25000; }
   function armStallTimer(delay=playbackDelay()) {
     clearTimeout(state.stallTimer);
+    if(document.hidden===true)return;
     const generation=state.generation;
     const remaining=Math.max(0,delay-(Date.now()-state.lastProgressAt));
-    state.stallTimer=setTimeout(()=>{if(generation===state.generation&&state.started&&!nativeSuspended&&$('error-overlay').hidden)advanceFeed('The feed stopped delivering playable video.',true);},remaining);
+    state.stallTimer=setTimeout(()=>{
+      if(document.hidden===true||generation!==state.generation||!state.started||nativeSuspended||!$('error-overlay').hidden)return;
+      if(video.paused&&state.receivedPlayback)return;
+      if(video.readyState>=2&&!video.paused&&Math.abs(video.currentTime-state.lastTime)>0.05){state.lastTime=video.currentTime;state.lastProgressAt=Date.now();armStallTimer();return;}
+      advanceFeed('The feed stopped delivering playable video.',true);
+    },remaining);
   }
   function advanceFeed(message, stalled=false) {
     clearTimeout(state.retryTimer);clearTimeout(state.stallTimer);
@@ -357,6 +431,7 @@
     updateSeekControls();
     $('error-detail').textContent=message||'The feed is unavailable right now. Try this channel again in a moment.';
     status('error','Unavailable',state.selected?`${feedLabel()} unavailable · Try another feed or channel`:'Try again in a moment');
+    updatePictureInPictureControl();
   }
   async function tryPlay(userInitiated=false) { if(nativeSuspended&&!userInitiated)return;if(archiveExpired()){nativeSuspended=false;continueArchive();return;}if(nativeSuspended){nativeSuspended=false;state.hls?.startLoad();}const generation=state.generation;
     if(userInitiated&&state.receivedPlayback&&!archivePlayback){
@@ -388,6 +463,7 @@
     if(!state.feed){fail('No playable feeds are configured for this channel.');return;}
     state.attemptedFeeds.add(String(state.feed.id));
     state.muted=muted;state.volume=volume;video.muted=muted;video.volume=volume;updateAudio();
+    updatePictureInPictureControl();
     $('idle-slate').hidden=true;$('error-overlay').hidden=true;$('loading-overlay').hidden=false;
     $('loading-text').textContent=options.automatic?`${feedProgress('Trying')}…`:`Tuning in to ${names[channel.id]||channel.name}…`;
     $('go-live').disabled=true;$('quality-label').textContent='—';
@@ -456,8 +532,9 @@
   controls.addEventListener('focusout',showTheaterControls);
   controls.addEventListener('pointerleave',showTheaterControls);
   let nativeFullscreen=false;
+  function nativeFullscreenActive() { return typeof video.webkitPresentationMode==='string'?video.webkitPresentationMode==='fullscreen':nativeFullscreen||video.webkitDisplayingFullscreen===true; }
   function updateFullscreenControls() {
-    const native=nativeFullscreen||video.webkitDisplayingFullscreen===true;
+    const native=nativeFullscreenActive();
     video.controls=document.fullscreenElement===video||native;
     $('fullscreen').setAttribute('aria-label',document.fullscreenElement||native?'Exit fullscreen':'Enter fullscreen');
     if(document.fullscreenElement===stage)$('play-toggle').focus();
@@ -466,7 +543,8 @@
   $('fullscreen').addEventListener('click',async()=>{
     try {
       if(document.fullscreenElement)await document.exitFullscreen();
-      else if(nativeFullscreen||video.webkitDisplayingFullscreen===true)await video.webkitExitFullscreen();
+      else if(nativeFullscreenActive())await video.webkitExitFullscreen();
+      else if(appleTouchPresentation()&&typeof video.webkitEnterFullscreen==='function'){video.controls=true;await video.webkitEnterFullscreen();}
       else if(document.fullscreenEnabled!==false&&typeof stage.requestFullscreen==='function')await stage.requestFullscreen();
       else if(document.fullscreenEnabled!==false&&typeof video.requestFullscreen==='function'){video.controls=true;await video.requestFullscreen();}
       else if(typeof video.webkitEnterFullscreen==='function'){video.controls=true;await video.webkitEnterFullscreen();}
@@ -479,6 +557,19 @@
   document.addEventListener('fullscreenchange',updateFullscreenControls);
   video.addEventListener('webkitbeginfullscreen',()=>{nativeFullscreen=true;updateFullscreenControls();});
   video.addEventListener('webkitendfullscreen',()=>{nativeFullscreen=false;updateFullscreenControls();});
+  function syncBrowserPresentation() {
+    if(androidNative)return;
+    if(typeof video.webkitPresentationMode==='string')nativeFullscreen=video.webkitPresentationMode==='fullscreen';
+    const active=document.pictureInPictureElement===video||video.webkitPresentationMode==='picture-in-picture';
+    if(active||webPictureInPicture)pipEntryDeadline=0;
+    window.charliflixSetPictureInPicture(active,{native:false});
+    updateFullscreenControls();refreshPlaybackLifecycle();
+  }
+  video.addEventListener('webkitpresentationmodechanged',syncBrowserPresentation);
+  video.addEventListener('enterpictureinpicture',syncBrowserPresentation);
+  video.addEventListener('leavepictureinpicture',syncBrowserPresentation);
+  video.addEventListener('loadedmetadata',updatePictureInPictureControl);
+  video.addEventListener('emptied',updatePictureInPictureControl);
   function playbackStarted() {
     // First playback needs a fresh deadline even after a long metadata load or seek.
     // Repeated media events at the same position must not extend a stalled feed.
@@ -488,7 +579,7 @@
     if(!mediaAnchor)mediaAnchor={position:video.currentTime,time:Date.now()-Math.max(0,livePosition()-video.currentTime)*1000};
     $('idle-slate').hidden=true;$('error-overlay').hidden=true;$('loading-overlay').hidden=true;$('go-live').disabled=false;
     status('playing',archivePlayback?'Archive':'Live',archivePlayback?`${archivePlayback.programTitle} · Charliflix rotation`:`Watching live · ${feedLabel()}`);
-    showQuality();showTheaterControls();armStallTimer();armArchive();updateSeekControls();
+    showQuality();showTheaterControls();armStallTimer();armArchive();updateSeekControls();updatePictureInPictureControl();
   }
   video.addEventListener('playing',()=>{if(state.started&&!nativeSuspended&&!video.paused&&!video.error&&($('error-overlay').hidden||state.recoverableStall))playbackStarted();});
   video.addEventListener('waiting',()=>{if(state.started&&!nativeSuspended&&$('error-overlay').hidden&&(!video.paused||!state.receivedPlayback)){$('loading-overlay').hidden=false;$('loading-text').textContent=`${feedProgress('Buffering')}…`;status('buffering','Buffering',feedProgress('Waiting for'));armStallTimer(state.receivedPlayback?playbackDelay():state.startupDelay);}});
@@ -511,8 +602,23 @@
   video.addEventListener('ended',()=>{if(archivePlayback&&$('error-overlay').hidden)continueArchive();});
   video.addEventListener('loadedmetadata',()=>{if(!archivePlayback)return;if(archiveExpired()){continueArchive();return;}const target=archivePlayback.startTime+(Date.now()-archivePlayback.receivedAt)/1000;if(Number.isFinite(video.duration)&&target>=video.duration){fail('The archive recording is shorter than its published schedule.');return;}try{video.currentTime=Math.min(archivePlayback.trimEnd-0.05,target);state.lastTime=video.currentTime;void tryPlay();}catch{fail('The archive recording could not seek to the current show.');}});
   video.addEventListener('volumechange',()=>{state.muted=video.muted;state.volume=video.volume;updateAudio();saveAudio();});video.addEventListener('loadedmetadata',showQuality);video.addEventListener('resize',showQuality);
-  window.addEventListener('pagehide',()=>{resetWatchSample();clearTimeout(state.retryTimer);clearTimeout(state.stallTimer);clearTimeout(controlsTimer);clearTimeout(seekFeedbackTimer);clearArchive();guideController?.destroy();state.hls?.destroy();});
+  function refreshPlaybackLifecycle() {
+    resetWatchSample();clearTimeout(state.stallTimer);
+    state.lastTime=video.currentTime;state.lastProgressAt=Date.now();
+    updatePictureInPictureControl();
+    if(document.hidden!==true&&state.started&&!nativeSuspended&&!video.paused&&$('error-overlay').hidden){armStallTimer(state.receivedPlayback?playbackDelay():state.startupDelay);armArchive();}
+  }
+  document.addEventListener('visibilitychange',refreshPlaybackLifecycle);
+  window.addEventListener('pageshow',refreshPlaybackLifecycle);
+  window.addEventListener('pagehide',event=>{
+    resetWatchSample();clearTimeout(state.stallTimer);clearTimeout(controlsTimer);clearTimeout(seekFeedbackTimer);
+    const nativeHandoff=document.hidden===true&&nativeFullscreenActive()&&state.receivedPlayback&&!video.paused;
+    if(event?.persisted||pictureInPicture||browserPictureInPictureActive()||nativeHandoff||pipEntryDeadline>Date.now())return;
+    clearTimeout(state.retryTimer);
+    clearArchive();guideController?.destroy();state.hls?.destroy();
+  });
   try { setTheater(localStorage.getItem('channel-room:theater') === 'true'); } catch {}
   updateAudio();
+  updatePictureInPictureControl();
   fetch('/api/channels').then(response=>{if(!response.ok)throw new Error('The channel list is unavailable.');return response.json();}).then(data=>{state.channels=data.channels.filter(channel=>channel.enabled!==false);renderChannels(state.channels);let last='339';try{last=localStorage.getItem('channel-room:last-channel')||last;}catch{}const initial=state.channels.find(channel=>String(channel.id)===last)||state.channels[0];if(initial){select(initial);state.feed=preferredFeed(initial);renderFeeds(initial,state.feed);}else fail('No channels are configured.');if(window.CharliflixGuide&&window.CharliflixGuideModel){guideController=window.CharliflixGuide.create({channels:state.channels,channelName:channel=>names[channel.id]||channel.name,onCurrentProgrammes:programmes=>{currentProgrammes=programmes;},onTune:id=>{const channel=state.channels.find(item=>item.id===String(id));if(channel){nativeSuspended=false;start(channel);}}});}}).catch(error=>fail(error.message));
 })();

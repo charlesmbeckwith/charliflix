@@ -57,6 +57,21 @@ The player supports inline playback, explicit tap-to-play when Safari requires
 it, and Safari's native video fullscreen API. Automated tests cannot establish
 real iPhone playback, audio, or background behavior; test those on the device.
 
+### Floating video on iPhone
+
+Use a regular Safari tab for picture-in-picture. Start a channel, then use the
+player's Picture-in-picture control before switching to another app. Its
+availability is checked against the browser and the loaded video. Safari can
+also expose its own control in native video fullscreen; automatic background
+entry is controlled by iOS rather than guaranteed by this page.
+
+Home Screen web apps and embedded browsers can restrict this capability even
+when the same page works in Safari. An [open WebKit report](https://bugs.webkit.org/show_bug.cgi?id=303885)
+documents that discrepancy. A website cannot override its container's PiP
+restriction. If PiP is unavailable from a Home Screen icon, open
+`https://charliflix.beckwith.sh` directly in Safari. The player does not try to
+force a new floating window from a background visibility callback.
+
 ## Validation and recovery
 
 Run `npm ci` and `npm test` before publishing changes. After deployment, verify
