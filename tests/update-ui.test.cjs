@@ -8,9 +8,11 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
 
-async function interfaceWith(updateResult, nativeBridge) {
+async function interfaceWith(updateResult, nativeBridge, options = {}) {
   const nodes = new Map();
   const requests = [];
+  const requestDetails = [];
+  const navigations = [];
   class Element {
     constructor() { this.listeners = {}; this.dataset = {}; this.children = []; this.paused = true; this.hidden = true; this.currentTime = 0; this.classList = { add() {}, remove() {}, toggle() {} }; }
     addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
@@ -27,6 +29,7 @@ async function interfaceWith(updateResult, nativeBridge) {
     play() { this.paused = false; return Promise.resolve(); }
   }
   const get = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
+  get('check-updates').hidden=false;
   class Hls {
     static Events = { MEDIA_ATTACHED: 'attached', MANIFEST_PARSED: 'manifest', LEVEL_SWITCHED: 'level', ERROR: 'error' };
     static isSupported() { return true; }
@@ -39,26 +42,67 @@ async function interfaceWith(updateResult, nativeBridge) {
   const body = get('body');
   const document = { body, getElementById: get, querySelector: get, querySelectorAll: () => [], createElement: () => new Element(), createTextNode: text => ({ textContent: text }), addEventListener() {} };
   vm.runInNewContext(source, {
-    document, Hls, window: { Hls, scrollY: 0, addEventListener() {}, scrollTo() {}, chrome: nativeBridge ? { webview: nativeBridge } : undefined },
+    document, Hls, window: { Hls, scrollY: 0, addEventListener() {}, scrollTo() {}, location: { assign: value => navigations.push(value) }, chrome: nativeBridge ? { webview: nativeBridge } : undefined },
     localStorage: { getItem() { return null; }, setItem() {} },
     setTimeout() { return 1; }, clearTimeout() {}, console,
-    fetch: async url => {
+    fetch: async (url, init = {}) => {
       requests.push(url);
-      if (url === '/api/version') return { ok: true, json: async () => ({ version: '0.2.0' }) };
+      requestDetails.push({ url, ...init });
+      if (url === '/api/version') return { ok: true, json: async () => ({ version: '0.2.0', ...options.version }) };
       if (url === '/api/channels') return { ok: true, json: async () => ({ channels: [{ id: '339', name: 'Cartoon Network' }] }) };
+      if (url === '/auth/logout') {
+        if (options.logoutResponse instanceof Error) throw options.logoutResponse;
+        return options.logoutResponse || { ok: true, status: 200 };
+      }
       assert.equal(url, '/api/updates');
       if (updateResult instanceof Error) throw updateResult;
       return { ok: true, json: async () => updateResult };
     },
   }, { filename: 'public/app.js' });
   await new Promise(setImmediate);
-  return { get, requests, hls: () => Hls.current, click: id => get(id).emit('click') };
+  return { get, requests, requestDetails, navigations, hls: () => Hls.current, click: id => get(id).emit('click') };
 }
+
+test('hosted mode offers sign out instead of desktop release updates and posts before navigating',async()=>{
+  const ui=await interfaceWith({},undefined,{version:{hosted:true}});
+  assert.equal(ui.get('app-version').textContent,'v0.2.0');
+  assert.equal(ui.get('check-updates').hidden,true);
+  assert.equal(ui.get('sign-out').hidden,false);
+  await ui.click('check-updates');
+  assert.equal(ui.requests.includes('/api/updates'),false);
+  await ui.click('sign-out');
+  assert.equal(ui.requestDetails.at(-1).url,'/auth/logout');
+  assert.equal(ui.requestDetails.at(-1).method,'POST');
+  assert.equal(ui.requestDetails.at(-1).credentials,'same-origin');
+  assert.deepEqual(ui.navigations,['/auth/login']);
+});
+
+test('sign out handles an expired session and allows retry after a server or network failure',async()=>{
+  const expired=await interfaceWith({},undefined,{version:{hosted:true},logoutResponse:{ok:false,status:401}});
+  await expired.click('sign-out');
+  assert.deepEqual(expired.navigations,['/auth/login']);
+  for(const logoutResponse of [{ok:false,status:503},new Error('Network unavailable')]){
+    const options={version:{hosted:true},logoutResponse};
+    const ui=await interfaceWith({},undefined,options);
+    await ui.click('sign-out');
+    assert.deepEqual(ui.navigations,[]);
+    assert.equal(ui.get('sign-out').disabled,false);
+    assert.equal(ui.get('update-result').hidden,false);
+    assert.equal(ui.get('update-message').textContent,'Couldn’t sign out. Try again.');
+    options.logoutResponse={ok:true,status:200};
+    await ui.click('sign-out');
+    assert.deepEqual(ui.navigations,['/auth/login']);
+  }
+});
 
 test('updates are checked only on click and opening a validated release does not interrupt playback', async () => {
   const url = 'https://github.com/charlesmbeckwith/charliflix/releases/tag/v0.3.0';
   const ui = await interfaceWith({ status: 'available', latestVersion: '0.3.0', releaseUrl: url });
   assert.deepEqual(ui.requests, ['/api/version', '/api/channels']);
+  assert.equal(ui.get('sign-out').hidden, true);
+  assert.equal(ui.get('check-updates').hidden, false);
+  await ui.click('sign-out');
+  assert.deepEqual(ui.requests, ['/api/version', '/api/channels'], 'local desktop mode never posts a hosted logout');
   assert.equal(ui.get('app-version').textContent, 'v0.2.0');
   await ui.click('start-watching');
   const hls = ui.hls();
