@@ -89,6 +89,7 @@ test('login requires a bounded same-origin CSRF form and issues only secure scop
   const { request, calls } = await fixture(t);
   const page = await request('/auth/login');
   assert.equal(page.status, 200);
+  assert.equal(page.headers['referrer-policy'], 'same-origin', 'native same-origin form submission must preserve its Origin');
   assert.match(page.headers['content-security-policy'], /form-action 'self'/);
   assert.match(page.headers['content-security-policy'], /style-src 'nonce-/);
   assert.match(page.headers['set-cookie'][0], /; Path=\/; Secure; HttpOnly; SameSite=Strict;/);
@@ -96,11 +97,14 @@ test('login requires a bounded same-origin CSRF form and issues only secure scop
   const missingOrigin = form(page);
   delete missingOrigin.headers.Origin;
   assert.equal((await request('/auth/login', missingOrigin)).status, 403);
+  assert.equal((await request('/auth/login', { ...form(page), headers: { ...form(page).headers, Origin: 'null' } })).status, 403, 'opaque origins remain rejected');
   assert.equal((await request('/auth/login', { ...form(page), headers: { ...form(page).headers, Cookie: '' } })).status, 403);
   assert.equal((await request('/auth/login', { ...form(page), body: 'password=x&csrf=bad' })).status, 403);
   assert.equal((await request('/auth/login', { ...form(page), body: 'x'.repeat(4097) })).status, 413);
   assert.equal((await request('/auth/login', { ...form(page), headers: { ...form(page).headers, 'Content-Type': 'application/json' } })).status, 415);
-  assert.equal((await request('/auth/login', form(page, 'wrong'))).status, 401);
+  const rejected = await request('/auth/login', form(page, 'wrong'));
+  assert.equal(rejected.status, 401);
+  assert.equal(rejected.headers['referrer-policy'], 'same-origin', 'retrying the rendered form must preserve its Origin too');
   const accepted = await request('/auth/login', form(page));
   assert.equal(accepted.status, 303);
   assert.equal(accepted.headers.location, '/');
@@ -109,7 +113,9 @@ test('login requires a bounded same-origin CSRF form and issues only secure scop
   assert.match(sessionCookie, /; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800$/);
   assert.doesNotMatch(sessionCookie, /Domain|fixture|password/);
   const Cookie = sessionCookie.split(';')[0];
-  assert.equal((await request('/api/channels', { headers: { Cookie } })).status, 200);
+  const channels = await request('/api/channels', { headers: { Cookie } });
+  assert.equal(channels.status, 200);
+  assert.equal(channels.headers['referrer-policy'], 'no-referrer', 'the application keeps its existing referrer policy');
   assert.equal((await request('/media/' + 'a'.repeat(32), { headers: { Cookie } })).status, 200, 'native HLS requests need not carry Origin');
   assert.equal((await request('/api/channels', { headers: { Cookie, Origin: 'https://attacker.example' } })).status, 403);
   assert.equal(calls.channels, 1);
