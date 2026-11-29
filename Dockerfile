@@ -17,5 +17,5 @@ COPY public/ ./public/
 USER node
 EXPOSE 8767
 HEALTHCHECK --interval=30s --timeout=6s --start-period=10s --retries=3 \
-    CMD node -e "const host=process.env.CHANNEL_ROOM_PUBLIC_ORIGIN?new URL(process.env.CHANNEL_ROOM_PUBLIC_ORIGIN).host:'127.0.0.1';fetch('http://127.0.0.1:'+(process.env.CHANNEL_ROOM_PORT||8767)+'/api/health',{headers:{Host:host},signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+    CMD node -e "const host=process.env.CHANNEL_ROOM_PUBLIC_ORIGIN?new URL(process.env.CHANNEL_ROOM_PUBLIC_ORIGIN).host:'127.0.0.1';require('node:http').get({host:'127.0.0.1',port:process.env.CHANNEL_ROOM_PORT||8767,path:'/api/health',headers:{Host:host},timeout:5000},r=>{r.resume();process.exit(r.statusCode===200?0:1)}).on('timeout',function(){this.destroy()}).on('error',()=>process.exit(1))"
 CMD ["node", "server.cjs"]
