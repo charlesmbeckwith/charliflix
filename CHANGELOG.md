@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.14
+## 0.3.15
 
 - Added Search Channels with a reviewed English-language catalog across the US, UK, Canada, Australia and New Zealand, typo-tolerant channel/show/episode searches, now-and-next-three-hour matches, Sports only and automatic result pagination. Guide coverage and source availability vary by channel.
 - Made Favorites personal and persistent, with seed-once initial channels, result toggles, confirmation on long press, and independent Favorites/Networks scrolling with fixed headings. Favorited networks remain in both sections.

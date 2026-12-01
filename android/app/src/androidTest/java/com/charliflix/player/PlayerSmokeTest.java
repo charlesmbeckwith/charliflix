@@ -134,8 +134,10 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
     private void assertLongTextLayout(Context context, WebView web, String orientation) throws Exception {
         evaluate(web, "window.charliflixLayoutSmoke={ready:false};for(const card of document.querySelectorAll('.channel-card')){card.querySelector('.channel-name').textContent='Channel';card.querySelector('.channel-now').textContent='Show';const episode=card.querySelector('.channel-episode');if(episode){episode.hidden=false;episode.textContent='Episode'}}window.CharliflixScrollText?.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>window.charliflixLayoutSmoke.ready=true));true");
         awaitJavascript(web, "window.charliflixLayoutSmoke.ready===true", "true");
+        awaitStablePlayerLayout(web);
         evaluate(web, "window.charliflixLayoutSmoke={baseline:(()=>{const r=document.getElementById('screen').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}})()};for(const card of document.querySelectorAll('.channel-card')){card.querySelector('.channel-name').textContent='A Very Long Channel Name That Must Never Reach Into The Video Panel';card.querySelector('.channel-now').textContent='The Extremely Long Television Show Name And Its Special Anniversary Presentation';let episode=card.querySelector('.channel-episode');if(!episode){episode=document.createElement('span');episode.className='channel-episode';card.querySelector('.channel-copy').appendChild(episode)}episode.hidden=false;episode.textContent='Season 12 Episode 24: A Very Long Episode Name That Needs Its Own Scrolling Text Row'}window.CharliflixScrollText?.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>window.charliflixLayoutSmoke.ready=true));true");
         awaitJavascript(web, "window.charliflixLayoutSmoke.ready===true", "true");
+        awaitStablePlayerLayout(web);
         assertEquals("Channel labels retain usable width inside the list", "true", evaluate(web, "[...document.querySelectorAll('.channel-copy')].every(copy=>copy.clientWidth>=24)"));
         try {
             awaitJavascript(web, "!!document.querySelector('.channel-now.scroll-text.is-overflowing.text-visible .scroll-text-track')", "true");
@@ -206,6 +208,27 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
         } else {
             assertEquals("When space permits the full volume slider remains inline", "true", evaluate(web, "document.querySelector('.player-controls #volume').getBoundingClientRect().width>=40"));
         }
+    }
+
+    private void awaitStablePlayerLayout(WebView web) throws Exception {
+        // A viewport's first resize frame can precede WebView text sizing and
+        // the adaptive controls' ResizeObserver pass. Wait for the actual
+        // visual state, then require a stable geometry interval before using
+        // either side of the short-title/long-title comparison. Do not relax
+        // the comparison itself: a settled content-induced resize must fail.
+        CountDownLatch visualState = new CountDownLatch(1);
+        getInstrumentation().runOnMainSync(() -> web.postVisualStateCallback(android.os.SystemClock.uptimeMillis(),
+                new WebView.VisualStateCallback() {
+                    @Override public void onComplete(long requestId) { visualState.countDown(); }
+                }));
+        assertTrue("WebView reached its layout visual state", visualState.await(5, TimeUnit.SECONDS));
+        evaluate(web,
+                "(()=>{const state=window.charliflixStableLayout={done:false,timedOut:false,samples:0,changes:0},started=performance.now();let anchor=null,stableSince=0;" +
+                "const sample=()=>{const selectors=['#screen','.stage','.workspace','.sidebar','.channel-panes','.player-controls','.controls-left','.controls-right','.now-heading','.under-player','#favorite-channels','#network-channels'],values=[innerWidth,innerHeight,visualViewport?.width||innerWidth,visualViewport?.height||innerHeight];for(const selector of selectors){const r=document.querySelector(selector).getBoundingClientRect();values.push(r.x,r.y,r.width,r.height)}const controls=['picture-in-picture','fit-screen','theater','volume-inline','volume-open','player-more'];return {values,placement:controls.map(id=>{const e=document.getElementById(id);return [id,e.parentElement.id||e.parentElement.className,e.hidden,e.dataset.inMore||''].join(':')}).join('|'),fonts:document.fonts?.status||'loaded'}};" +
+                "const same=(a,b)=>a.placement===b.placement&&a.fonts===b.fonts&&a.values.every((value,i)=>Math.abs(value-b.values[i])<=.25);" +
+                "function frame(now){const current=sample();state.samples++;state.last=current;if(!anchor||!same(anchor,current)||current.fonts!=='loaded'){anchor=current;stableSince=now;state.changes++;state.anchor=current}if(current.fonts==='loaded'&&now-stableSince>=300&&state.samples>=3){state.done=true;state.stableMilliseconds=now-stableSince;return}if(now-started>=4000){state.timedOut=true;return}requestAnimationFrame(frame)}requestAnimationFrame(frame);return true})()");
+        awaitJavascript(web, "window.charliflixStableLayout.done||window.charliflixStableLayout.timedOut", "true");
+        assertEquals("Player geometry and control placement settle before comparison: " + evaluate(web, "JSON.stringify(window.charliflixStableLayout)"), "true", evaluate(web, "window.charliflixStableLayout.done"));
     }
 
     private Bitmap stableScreenshot(Context context, WebView web) throws Exception {
