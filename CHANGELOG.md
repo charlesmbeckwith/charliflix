@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.16
+
+- Replaced font-dependent 15-second seek symbols with matching SVG circular arrows and vector numerals.
+- Made inline playback icon buttons square, standardized glyph sizes, and tightened spacing and vertical padding. Labels remain visible in the More menu.
+
 ## 0.3.15
 
 - Added Search Channels with a reviewed English-language catalog across the US, UK, Canada, Australia and New Zealand, typo-tolerant channel/show/episode searches, now-and-next-three-hour matches, Sports only and automatic result pagination. Guide coverage and source availability vary by channel.
