@@ -493,8 +493,8 @@ body.picture-in-picture{background:#000;overflow:hidden}
 
 /* Fill any viewing rectangle by cropping the excess; PiP keeps the whole picture. */
 body.video-cover:not(.picture-in-picture):not(.web-picture-in-picture) video{object-fit:cover}
-.seek-button{position:relative;font-size:26px;line-height:1;flex-shrink:0}
-.seek-button small{position:absolute;inset:14px 0 auto;font-size:8px;line-height:1;text-align:center}
+.seek-button{flex-shrink:0}
+.seek-number{fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
 .seek-feedback{position:absolute;z-index:4;top:45%;padding:14px 18px;border-radius:28px;background:#000b;color:white;font-size:14px;pointer-events:none}
 .seek-feedback[data-direction=back]{left:6%}
 .seek-feedback[data-direction=forward]{right:6%}
@@ -594,3 +594,12 @@ body.android-app[data-playback=playing] .playback-metadata #go-live,body.android
 
 @media(max-width:780px) and (max-height:540px){.channel-panes{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}}
 @media(max-width:540px) and (max-height:540px) and (orientation:portrait){.workspace,.android-app .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(130px,32%)}.sidebar{order:1}.stage{order:0}.channel-panes{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:10px}}
+
+/* A consistent square footprint keeps inline playback icons compact on every platform. */
+.player-controls{--player-control-size:36px;column-gap:6px;padding-top:6px;padding-bottom:6px}
+.player-controls .controls-left,.player-controls .controls-right,.player-controls .volume-inline{flex:0 0 auto;gap:2px}
+.player-controls .icon-button,.player-controls .view-button{box-sizing:border-box;flex:0 0 var(--player-control-size);width:var(--player-control-size);height:var(--player-control-size);min-width:var(--player-control-size);max-width:var(--player-control-size);min-height:var(--player-control-size);max-height:var(--player-control-size);aspect-ratio:1;gap:0;padding:6px}
+.player-controls .view-button{padding:5px}
+.player-controls .icon-button svg,.player-controls .view-button svg{width:24px;height:24px;flex:none}
+.player-controls .view-button>span{display:none}
+@media(max-width:780px){.player-controls{padding-top:4px;padding-bottom:4px}}
