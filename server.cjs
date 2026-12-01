@@ -8,12 +8,16 @@ const { UpdateChecker, versionMetadata } = require('./lib/updates.cjs');
 const { GuideService } = require('./lib/guide.cjs');
 const { mergeArchiveGuide } = require('./lib/guide-composition.cjs');
 const { createWebAccess, WebAccessError } = require('./lib/web-access.cjs');
+const { CatalogService, CatalogError } = require('./lib/catalog.cjs');
+const { allChannels, legacy: legacyChannels } = require('./lib/catalog-data.cjs');
 const { version } = require('./package.json');
 
 const STATIC_FILES = new Map([
   ['/', ['public/index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['public/index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['public/app.js', 'text/javascript; charset=utf-8']],
+  ['/channel-library.js', ['public/channel-library.js', 'text/javascript; charset=utf-8']],
+  ['/player-controls.js', ['public/player-controls.js', 'text/javascript; charset=utf-8']],
   ['/android-controls.js', ['public/android-controls.js', 'text/javascript; charset=utf-8']],
   ['/watch-history.js', ['public/watch-history.js', 'text/javascript; charset=utf-8']],
   ['/settings-ui.js', ['public/settings-ui.js', 'text/javascript; charset=utf-8']],
@@ -29,7 +33,17 @@ const STATIC_FILES = new Map([
 function createServer(options = {}) {
   const provider = options.provider || new ChannelProvider();
   const updates = options.updates || new UpdateChecker();
-  const guide = options.guide || new GuideService();
+  const guide = options.guide || new GuideService({ channels: allChannels });
+  let catalog = options.catalog || null;
+  let ukGuide;
+  const getCatalog = () => {
+    if (!catalog) {
+      ukGuide = new GuideService({ channels: allChannels.filter(row => row.guide?.guide === 'UK'), guideName: 'UK' });
+      catalog = new CatalogService({ provider, guides: [guide, ukGuide] });
+    }
+    return catalog;
+  };
+  const legacyGuide = result => options.guide ? result : { ...result, channels: result.channels.filter(row => legacyChannels.some(channel => channel.id === row.id)) };
   const root = path.resolve(options.root || __dirname);
   const allowedHost = options.host || process.env.CHANNEL_ROOM_HOST || '127.0.0.1';
   const webAccess = createWebAccess(options);
@@ -55,8 +69,9 @@ function createServer(options = {}) {
       const origin = request.headers.origin;
       if (origin && origin !== authority.origin) throw new ProviderError('Requests from another website are blocked.', 'INVALID_ORIGIN', 403);
       const url = new URL(request.url, authority.origin);
-      if (url.origin !== authority.origin) throw new ProviderError('Invalid request address.', 'INVALID_REQUEST', 400);
-      if (url.search) throw new ProviderError('Unexpected request parameters.', 'INVALID_REQUEST', 400);
+      if (url.origin !== authority.origin || url.username || url.password || url.hash) throw new ProviderError('Invalid request address.', 'INVALID_REQUEST', 400);
+      if (url.search && !['/api/catalog/channels', '/api/catalog/resolve', '/api/guide'].includes(url.pathname)) throw new ProviderError('Unexpected request parameters.', 'INVALID_REQUEST', 400);
+      if (url.pathname === '/api/guide' && url.search && !url.searchParams.has('ids')) throw new ProviderError('Unexpected request parameters.', 'INVALID_REQUEST', 400);
       const hostedEntryNavigation = webAccess && ['GET', 'HEAD'].includes(request.method) &&
         request.headers['sec-fetch-mode'] === 'navigate' && request.headers['sec-fetch-dest'] === 'document' &&
         ['/', '/index.html', '/auth/login'].includes(url.pathname);
@@ -81,26 +96,32 @@ function createServer(options = {}) {
       if (url.pathname === '/api/channels') {
         return finish(200, JSON.stringify({ channels: provider.listChannels() }));
       }
-      const filePlayback = url.pathname.match(/^\/api\/channels\/([0-9]+)\/playback$/);
+      if (['/api/catalog/channels', '/api/catalog/resolve'].includes(url.pathname)) {
+        if (request.method !== 'GET') { response.setHeader('Allow', 'GET'); throw new ProviderError('Loading the channel library requires GET.', 'METHOD_NOT_ALLOWED', 405); }
+        const result = url.pathname.endsWith('/resolve') ? getCatalog().resolve(url.searchParams) : await getCatalog().search(url.searchParams);
+        return finish(200, JSON.stringify(result));
+      }
+      const filePlayback = url.pathname.match(/^\/api\/channels\/([a-z0-9][a-z0-9-]{0,63})\/playback$/);
       if (filePlayback) return finish(200, JSON.stringify(await provider.getPlayback(filePlayback[1])));
       if (url.pathname === '/api/guide') {
         if (request.method !== 'GET') {
           response.setHeader('Allow', 'GET');
           throw new ProviderError('Loading the guide requires a GET request.', 'METHOD_NOT_ALLOWED', 405);
         }
-        if (typeof provider.getArchiveGuide !== 'function') return finish(200, JSON.stringify(await guide.check()));
+        if (url.searchParams.has('ids')) return finish(200, JSON.stringify(await getCatalog().selectedGuide(url.searchParams)));
+        if (typeof provider.getArchiveGuide !== 'function') return finish(200, JSON.stringify(legacyGuide(await guide.check())));
         const [normal, archive] = await Promise.allSettled([guide.check(), provider.getArchiveGuide()]);
         const normalGuide = normal.status === 'fulfilled' ? normal.value : guide.snapshot?.() || {
           status: 'unavailable', from: null, until: null, fetchedAt: null, updatedAt: null, channels: [],
         };
-        return finish(200, JSON.stringify(mergeArchiveGuide(normalGuide, archive.status === 'fulfilled' ? archive.value : null)));
+        return finish(200, JSON.stringify(mergeArchiveGuide(legacyGuide(normalGuide), archive.status === 'fulfilled' ? archive.value : null)));
       }
-      const playlist = url.pathname.match(/^\/api\/channels\/([0-9]+)\/playlist\.m3u8$/);
+      const playlist = url.pathname.match(/^\/api\/channels\/([a-z0-9][a-z0-9-]{0,63})\/playlist\.m3u8$/);
       if (playlist) {
         const media = await provider.getPlaylist(playlist[1]);
         return finish(200, media.body, media.contentType);
       }
-      const feedPlaylist = url.pathname.match(/^\/api\/channels\/([0-9]+)\/feeds\/([a-z][a-z0-9-]{0,31})\/playlist\.m3u8$/);
+      const feedPlaylist = url.pathname.match(/^\/api\/channels\/([a-z0-9][a-z0-9-]{0,63})\/feeds\/([a-z][a-z0-9-]{0,31})\/playlist\.m3u8$/);
       if (feedPlaylist) {
         const media = await provider.getPlaylist(feedPlaylist[1], feedPlaylist[2]);
         return finish(200, media.body, media.contentType);
@@ -119,7 +140,7 @@ function createServer(options = {}) {
         throw error;
       }
     } catch (error) {
-      const known = error instanceof ProviderError || error instanceof WebAccessError;
+      const known = error instanceof ProviderError || error instanceof WebAccessError || error instanceof CatalogError;
       if (error.status === 429) response.setHeader('Retry-After', '60');
       if (!known) console.error('Request failed:', webAccess ? 'Internal hosted request error.' : error.message);
       return finish(known ? error.status : 500, JSON.stringify({ error: {
@@ -134,7 +155,7 @@ function createServer(options = {}) {
   server.headersTimeout = 15_000;
   server.keepAliveTimeout = 5_000;
   if (webAccess) server.maxConnections = 256;
-  server.once('close', () => { provider.close?.(); updates.close?.(); guide.close?.(); });
+  server.once('close', () => { catalog?.close?.(); ukGuide?.close?.(); provider.close?.(); updates.close?.(); guide.close?.(); });
   return server;
 }
 

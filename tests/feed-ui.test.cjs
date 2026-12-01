@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const library = require('../public/channel-library.js');
 
 const source = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
 
@@ -117,7 +118,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 
   const context = {
     document, Hls, console, URL, AbortController,
-    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixHistory:options.history, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
+    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixPlayerControls:options.controls, CharliflixLibrary:options.library, CharliflixHistory:options.history, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, init = {}) => {
       requests.push({ url, ...init });
@@ -173,6 +174,28 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 }
 
 function timeRanges(items) { return { length:items.length,start:index=>items[index][0],end:index=>items[index][1] }; }
+
+test('a qualified successful feed starts first while an explicit current selection still overrides it',async()=>{
+  const p=await player([channel()],{
+    [library.SUCCESS_FEEDS_KEY]:JSON.stringify({version:1,feeds:{'339':'cast'}}),
+    'channel-room:feeds':JSON.stringify({'339':'stream'}),
+  },{library:{createFeedMemory:library.createFeedMemory}});
+  p.click('start-watching');assert.equal(p.current.url,'/api/channels/339/feeds/cast/playlist.m3u8');
+  p.chooseFeed('stream');assert.equal(p.current.url,'/api/channels/339/feeds/stream/playlist.m3u8');p.playing();
+  for(let second=2;second<=8;second+=2){p.elapse(2000);p.get('video').currentTime=second;p.get('video').emit('timeupdate');}
+  assert.equal(JSON.parse(p.storage.get(library.SUCCESS_FEEDS_KEY)).feeds['339'],'cast','eight seconds cannot qualify the replacement');
+  p.elapse(2000);p.get('video').currentTime=10;p.get('video').emit('timeupdate');
+  assert.equal(JSON.parse(p.storage.get(library.SUCCESS_FEEDS_KEY)).feeds['339'],'stream');
+  p.selectChannel('339');assert.equal(p.current.url,'/api/channels/339/feeds/stream/playlist.m3u8');
+});
+
+test('Escape and Android Back close player popovers before changing theater or opening the guide',async()=>{
+  let open=true;
+  const p=await player([channel()],{}, {guide:true,controls:{isOpen:()=>open,close:()=>{if(!open)return false;open=false;return true;}}});
+  p.click('theater');p.key('g');assert.equal(p.guide.isOpen(),false);
+  const escape=p.key('Escape');assert.equal(escape.defaultPrevented,true);assert.equal(open,false);assert.equal(p.body.classList.contains('theater-mode'),true);
+  open=true;assert.equal(p.back(),true);assert.equal(open,false);assert.equal(p.body.classList.contains('theater-mode'),true);
+});
 
 test('fullscreen prefers the stage API and standard exit preserves custom controls',async()=>{
   const p=await player();
@@ -1127,4 +1150,13 @@ test('playlist refresh retains live segments while paused and resume skips video
   p.click('play-toggle');assert.equal(video.currentTime,310.05);assert.equal(video.paused,false);
   video.pause();p.current.liveSyncPosition=1000;video.buffered=timeRanges([[310,500]]);
   p.click('play-toggle');assert.equal(video.currentTime,1000,'resume rejoins live if the entire old buffer expired');
+});
+
+
+test('native PiP clears player popovers before hiding the app controls',async()=>{
+  let opened=true,closes=0;const controls={isOpen:()=>opened,close(){if(!opened)return false;opened=false;closes++;return true;}};
+  const p=await player([channel()],{}, {controls});
+  p.click('theater');p.setPip(true);
+  assert.equal(opened,false);assert.equal(closes,1);assert.equal(p.body.classList.contains('picture-in-picture'),true);
+  p.setPip(false);assert.equal(p.body.classList.contains('theater-mode'),true);assert.equal(closes,1);
 });

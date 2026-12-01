@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {create,THEMES,THEME_KEY,PIP_KEY}=require('../public/settings-ui.js');
+const {create,THEMES,THEME_KEY,PIP_KEY,ADVANCED_KEY}=require('../public/settings-ui.js');
 
 function fixture(initial={},options={}) {
   const storage=new Map(Object.entries(initial)),nodes=new Map();
@@ -19,7 +19,7 @@ function fixture(initial={},options={}) {
   const document={getElementById:get,documentElement:{dataset:{}},querySelectorAll:()=>choices,activeElement:get('open-settings')};
   let entries=options.entries||[],listener,clears=0;
   const history={getEntries:()=>entries,subscribe:callback=>{listener=callback;return()=>{listener=null;};},clear(){clears++;if(options.clearFails)return{ok:false};entries=[];listener?.();return{ok:true};}};
-  const settings=create({document,android:options.android!==false,onPictureInPictureChange:options.onPictureInPictureChange,history,storage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>{if(options.storageFails)throw new Error('Storage full');storage.set(key,value);}}});
+  const settings=create({document,android:options.android!==false,onPictureInPictureChange:options.onPictureInPictureChange,onAdvancedChange:options.onAdvancedChange,history,storage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>{if(options.storageFails)throw new Error('Storage full');storage.set(key,value);}}});
   return{get,choices,document,storage,settings,get clears(){return clears;},setEntries(value){entries=value;listener?.();},click:id=>get(id).emit('click')};
 }
 
@@ -106,4 +106,31 @@ test('storage and history-clear failures are visible and never claim persistent 
   p.click('settings-clear-history');p.click('settings-confirm-clear');
   assert.match(p.get('settings-status').textContent,/Couldn’t clear/);
   assert.equal(p.get('settings-history-count').textContent,'1 watched episode saved.');
+});
+
+test('advanced settings start off and survive reopening without changing existing preferences',()=>{
+  const changes=[];
+  const p=fixture({[THEME_KEY]:'purple',[PIP_KEY]:'false'},{onAdvancedChange:value=>changes.push(value)});
+  assert.equal(p.settings.isAdvancedEnabled(),false);
+  assert.equal(p.get('settings-advanced').checked,false);
+  assert.equal(p.document.documentElement.dataset.advanced,'false');
+  p.get('settings-advanced').checked=true;p.get('settings-advanced').emit('change');
+  assert.deepEqual(changes,[true]);
+  assert.equal(p.storage.get(ADVANCED_KEY),'true');
+  const reopened=fixture(Object.fromEntries(p.storage));
+  assert.equal(reopened.settings.isAdvancedEnabled(),true);
+  assert.equal(reopened.document.documentElement.dataset.advanced,'true');
+  assert.equal(reopened.settings.getTheme(),'purple');
+  assert.equal(reopened.settings.isPictureInPictureEnabled(),false);
+  reopened.settings.setAdvancedEnabled(false);
+  assert.equal(fixture(Object.fromEntries(reopened.storage)).settings.isAdvancedEnabled(),false);
+});
+
+test('invalid advanced storage stays off and failed saves report temporary settings',()=>{
+  const p=fixture({[ADVANCED_KEY]:'yes'},{storageFails:true});
+  assert.equal(p.settings.isAdvancedEnabled(),false);
+  p.settings.setAdvancedEnabled(true);
+  assert.equal(p.get('settings-advanced').checked,true);
+  assert.match(p.get('settings-status').textContent,/Couldn.t save/);
+  assert.equal(p.storage.get(ADVANCED_KEY),'yes');
 });

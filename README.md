@@ -12,13 +12,17 @@ Get a package from [GitHub Releases](https://github.com/charlesmbeckwith/charlif
 
 - **Windows x64:** use **Charliflix-Setup.exe** for automatic updates. Node is included; the installer checks the .NET Framework 4.8 and Microsoft WebView2 requirements. The portable ZIP remains available for manual installations.
 - **Apple Silicon Mac:** requires an M1 or newer Mac and macOS 13 or newer. Unzip and move `Charliflix.app` to Applications. The app includes its own runtime. This personal test build is ad-hoc signed and unnotarized; actual Mac launch and playback still need verification, and macOS may block it.
-- **Android ARM64 — beta:** install **Charliflix-v0.3.13-Android-arm64.apk** on Android 8 or newer, including the Retroid Pocket Nova. The APK includes the player and local backend; no PC, server account or additional service is needed. It uses the device's Android System WebView. New PiP and layout behavior still need Nova device confirmation. See [Android installation and build notes](android/README.md).
+- **Android ARM64 — beta:** install **Charliflix-v0.3.14-Android-arm64.apk** on Android 8 or newer, including the Retroid Pocket Nova. The APK includes the player and local backend; no PC, server account or additional service is needed. It uses the device's Android System WebView. New PiP and layout behavior still need Nova device confirmation. See [Android installation and build notes](android/README.md).
 
 The apps do not install a background service or add a login startup entry. The Windows installer creates the normal application shortcuts; the Android APK adds a normal launcher app.
 
 ## Watching
 
-Choose a channel, then use **Feed** to select a source. Live cable and network channels have Player 1 and Player 2; **ABC, CBS, NBC and FOX also have CDNLiveTV** as a third option. Adult Swim Archive uses its single archive source. The app remembers your manual choice separately for each channel. It tries another available feed when a connection fails or video stalls, with a finite retry limit. A fallback says which player failed and which is being tried; if all fail, the error lists their actual attempt order. Automatic fallback preserves your saved manual choice. You can switch feeds yourself if picture plays without sound.
+Choose a channel from **Favorites** or **Networks**. Favorites starts with Cartoon Network, Adult Swim Archive, Comedy Central, FX, FXX and AMC; **Search Channels** opens the larger English-language catalog from the US, UK, Canada, Australia and New Zealand. Type a channel, show, episode, sport or team name and optionally turn on **Sports only**. Programme matches include now and the next three hours where a verified guide mapping exists. More results load near the bottom. Tapping a search result adds or removes a favorite without changing the current video. Hold a favorite to confirm removal; network channels remain in both lists when favorited. Each list scrolls independently beneath its fixed heading.
+
+The player tries another available feed when a connection fails or video stalls, with a finite retry limit. After ten seconds of advancing playback it remembers the working feed for that channel and tries it first next time. **Settings → Advanced settings** exposes the manual Feed selector, useful when a feed has video but no sound. Manual selection applies immediately; automatic fallback continues with Advanced settings off. Existing channels keep their original feed choices; additional catalog channels use their verified provider entry. Favorites and working-feed memory are stored per device/browser profile, alongside existing history and preferences. Ordinary app updates preserve them; clearing app data or changing browser/profile/origin does not.
+
+**Guide** beside Settings includes the grid icon; **G** opens it and **M** toggles mute. LIVE/Go Live and video quality sit above the video. The seek buttons stay visible. On narrow screens PiP and Fit move into **More**, followed by Theater if needed. The full volume slider stays visible whenever it fits; only when it cannot fit does the volume icon open a popover with Mute and the slider.
 
 Use **Fit** to fill the viewing rectangle, cropping the excess at either side or at the top and bottom as needed. Toggle it off to show the entire picture. This choice is remembered and works with normal, theater and fullscreen viewing; Android PiP keeps the full picture.
 
@@ -28,9 +32,9 @@ Live-feed manual attempts have up to 35 seconds to start. Automatic fallback att
 
 **Theater** fills the app window. Press **T** to toggle it or **Escape** to leave. **M** toggles mute. Fullscreen fills the monitor. Volume, mute and theater settings survive feed changes.
 
-**Web picture-in-picture:** start a channel, then use **Picture-in-picture** beside Fullscreen to watch in a floating video window where the browser supports it. On iPhone, use a regular Safari tab. Home Screen web apps and embedded browsers can block PiP even when Safari supports it; the player checks the loaded video's actual capability. Safari's native video fullscreen may also offer its own PiP control. Automatic entry when switching apps is controlled by iOS. Actual iPhone floating-window/background behavior still needs device confirmation.
+**Web picture-in-picture:** start a channel, then use **Picture-in-picture** beside Fullscreen or in **More** to watch in a floating video window where the browser supports it. On iPhone, use a regular Safari tab. Home Screen web apps and embedded browsers can block PiP even when Safari supports it; the player checks the loaded video's actual capability. Safari's native video fullscreen may also offer its own PiP control. Automatic entry when switching apps is controlled by iOS. Actual iPhone floating-window/background behavior still needs device confirmation.
 
-The player fits the available window space while keeping the video's proportions. The lineup scrolls independently, so browsing channels keeps the video and controls in place. In narrow windows the lineup moves below the player and keeps its own scroll area.
+The player fits the available window space while keeping the video's proportions. The channel lists scroll independently, so browsing channels keeps the video and controls in place. In narrow windows the lineup moves below the player and keeps its own scroll area.
 
 The lineup includes Cartoon Network, Comedy Central, FX, FXX, AMC, Adult Swim Archive and generic ABC, CBS, NBC, FOX and CW feeds. Network feeds are not guaranteed to be your local affiliates. PBS is currently disabled.
 
@@ -87,3 +91,5 @@ npm start
 Open `http://127.0.0.1:8767`. The server binds to loopback and accepts only local requests. On Windows, `Start-Channel-Room.cmd` and `Stop-Channel-Room.cmd` manage a verified local server; closing a browser tab alone leaves it running.
 
 See [Windows packaging](desktop/README.md), [Mac packaging](mac/README.md), [Android packaging](android/README.md) and [release instructions](RELEASING.md). Runtime binaries, profiles, signing keys, build caches and diagnostic media are excluded from source control. Dependencies retain their own licenses in the release packages.
+
+See [planned features](docs/roadmap.md) and [catalog metadata coverage](docs/catalog.md).

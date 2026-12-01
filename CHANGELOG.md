@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.14
+
+- Added Search Channels with a reviewed English-language catalog across the US, UK, Canada, Australia and New Zealand, typo-tolerant channel/show/episode searches, now-and-next-three-hour matches, Sports only and automatic result pagination. Guide coverage and source availability vary by channel.
+- Made Favorites personal and persistent, with seed-once initial channels, result toggles, confirmation on long press, and independent Favorites/Networks scrolling with fixed headings. Favorited networks remain in both sections.
+- Added saved successful-feed preferences after ten seconds of advancing video, and Advanced settings for the optional manual feed selector. Automatic feed recovery remains enabled.
+- Consolidated Guide into its top button with the guide icon. Moved LIVE/Go Live and quality above video, kept both seek buttons visible, and added responsive More and volume popovers that preserve the full slider whenever it fits.
+- Updated dynamic guide/scheduler registries, duplicate channel labels, controller channel cycling and packaging manifests for the expanded catalog. Preserved existing local history, schedules and preferences.
+
 ## 0.3.13
 
 - Changed overflowing channel, show, episode and guide text to loop continuously leftward, including the current channel heading. Short titles remain still and reduced-motion users can pan long rows manually.

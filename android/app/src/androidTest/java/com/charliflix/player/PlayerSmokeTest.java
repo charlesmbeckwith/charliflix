@@ -14,11 +14,15 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.util.DisplayMetrics;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 
 import org.json.JSONObject;
 import org.json.JSONArray;
 
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -143,6 +147,7 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
             assertEquals("Long labels preserve the existing video " + key, before.getDouble(key), after.getDouble(key), 1.0);
         }
         assertTrue("Overflowing labels activate bounded scrolling", evidence.getInt("scrollingLabels") > 0);
+        assertAdaptiveControlsAndIndependentPanes(web);
         File directory = context.getExternalFilesDir(null);
         assertNotNull("Layout evidence directory available", directory);
         Files.write(new File(directory, "charliflix-layout-" + orientation + ".json").toPath(), json.getBytes(StandardCharsets.UTF_8));
@@ -172,6 +177,23 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
         evaluate(web, "for(let i=0;i<4;i++)window.CharliflixScrollText.refresh();true");
         awaitJavascript(web, "[...document.querySelectorAll('.channel-now .scroll-text-track')].every(track=>track.children.length===2&&track.querySelectorAll('.scroll-text-copy').length===1)", "true");
         assertEquals("Focused channel outline has no outside gap", "true", evaluate(web, "(()=>{const card=document.querySelector('.channel-card');card.focus();return card.matches(':focus-visible')&&parseFloat(getComputedStyle(card).outlineOffset)<=0})()"));
+    }
+
+    private void assertAdaptiveControlsAndIndependentPanes(WebView web) throws Exception {
+        assertEquals("Seek actions stay visible on one bounded controls row", "true", evaluate(web,
+                "(()=>{const row=document.querySelector('.player-controls'),r=row.getBoundingClientRect(),left=document.querySelector('.controls-left').getBoundingClientRect(),right=document.querySelector('.controls-right').getBoundingClientRect(),ids=['play-toggle','seek-back','seek-forward','fullscreen'];return left.right<=right.left+1&&ids.every(id=>{const e=document.getElementById(id),b=e.getBoundingClientRect();return e.getClientRects().length>0&&b.width>=32&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1})})()"));
+        assertEquals("LIVE and quality stay above the video", "true", evaluate(web, "!!document.querySelector('.now-heading #go-live')&&!!document.querySelector('.now-heading #quality-label')"));
+        assertEquals("Each channel pane scrolls without moving its neighbor or the video", "true", evaluate(web,
+                "(()=>{const panes=[document.getElementById('favorite-channels'),document.getElementById('network-channels')],screen=document.getElementById('screen'),baseline=screen.getBoundingClientRect(),scrollYBefore=scrollY;for(const pane of panes){const other=panes.find(p=>p!==pane),own=pane.scrollTop,neighbor=other.scrollTop,heading=pane.parentElement.querySelector('.channel-pane-heading'),h=heading.getBoundingClientRect(),css=getComputedStyle(pane);if(!['auto','scroll'].includes(css.overflowY)||pane.clientHeight<=0)return false;pane.scrollTop=pane.scrollHeight;const after=screen.getBoundingClientRect();if(other.scrollTop!==neighbor||scrollY!==scrollYBefore||Math.abs(heading.getBoundingClientRect().top-h.top)>1||Math.abs(after.x-baseline.x)>1||Math.abs(after.y-baseline.y)>1)return false;pane.scrollTop=own;}return true})()"));
+        boolean compact = "false".equals(evaluate(web, "document.getElementById('volume-open').hidden"));
+        if (compact) {
+            evaluate(web, "document.getElementById('volume-open').click();true");
+            awaitJavascript(web, "document.getElementById('volume-popover').open", "true");
+            assertEquals("Compact volume opens the usable full slider", "true", evaluate(web, "document.querySelector('#volume-popover #volume').getBoundingClientRect().width>=40"));
+            evaluate(web, "document.querySelector('#volume-popover [data-close-player-popup]').click();true");
+        } else {
+            assertEquals("When space permits the full volume slider remains inline", "true", evaluate(web, "document.querySelector('.player-controls #volume').getBoundingClientRect().width>=40"));
+        }
     }
 
     private Bitmap stableScreenshot(Context context, WebView web) throws Exception {
@@ -306,6 +328,93 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
         return (Boolean) method.invoke(null, value);
     }
 
+    public void testFavoriteSearchRemovalAndPreferencesSurviveRecreation() throws Exception {
+        Instrumentation instrumentation = getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        Intent launch = new Intent().setClassName(context.getPackageName(), MainActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity activity = instrumentation.startActivitySync(launch);
+        WebView web = awaitPlayer(activity);
+        JSONObject saved = new JSONObject(new JSONArray("[" + evaluate(web, "JSON.stringify({favorites:localStorage.getItem('charliflix:favorites:v1'),advanced:localStorage.getItem('charliflix:advanced-settings:v1')})") + "]").getString(0));
+        try {
+            // Intercept only the local catalog search endpoint. The real native
+            // runtime, shipped UI and WebView execute normally; no provider or
+            // TV playback is needed to exercise these interactions.
+            AtomicReference<String> searchRequest = new AtomicReference<>("");
+            installSearchFixture(web, searchRequest);
+            evaluate(web, "window.CharliflixSettings.setAdvancedEnabled(false);localStorage.setItem('charliflix:favorites:v1',JSON.stringify({version:1,ids:[]}));dispatchEvent(new StorageEvent('storage',{key:'charliflix:favorites:v1'}));true");
+            awaitJavascript(web, "document.querySelectorAll('#favorite-channels .channel-card').length", "0");
+            awaitJavascript(web, "document.querySelector('.feed-control').hidden", "true");
+            assertEquals("Exactly one top Guide button has its grid icon", "true", evaluate(web, "document.querySelectorAll('[data-open-guide]').length===1&&!!document.querySelector('.topbar #open-guide svg')&&!document.querySelector('.player-controls [data-open-guide]')"));
+            evaluate(web, "window.charliflixLibrarySmoke={title:document.getElementById('now-title').textContent,queue:localStorage.getItem('charliflix:scheduled-tunes')};document.getElementById('search-channels').click();true");
+            awaitJavascript(web, "document.querySelectorAll('.channel-search-result[data-id=\"51\"]').length", "1");
+            assertEquals("Search displays show, episode and current-airing context", "true", evaluate(web, "(()=>{const text=document.querySelector('.channel-search-result').textContent;return text.includes('Now')&&text.includes('Fixture Show')&&text.includes('Fixture Episode')&&text.includes('S01E01')})()"));
+            evaluate(web, "const q=document.getElementById('channel-search-query');q.value='fixture';q.dispatchEvent(new Event('input',{bubbles:true}));const sports=document.getElementById('channel-search-sports');sports.checked=true;sports.dispatchEvent(new Event('change',{bubbles:true}));true");
+            awaitJavascript(web, "document.querySelectorAll('.channel-search-result[data-id=\"51\"]').length", "1");
+            assertTrue("Search sends its query and Sports filter to the local API", searchRequest.get().contains("q=fixture") && searchRequest.get().contains("sports=1"));
+            evaluate(web, "document.querySelector('.channel-search-result[data-id=\"51\"]').click();document.getElementById('close-channel-search').click();true");
+            awaitJavascript(web, "document.querySelectorAll('#favorite-channels .channel-card[data-id=\"51\"]').length", "1");
+            assertEquals("Adding a search result never tunes or schedules it", "true", evaluate(web, "document.getElementById('now-title').textContent===window.charliflixLibrarySmoke.title&&localStorage.getItem('charliflix:scheduled-tunes')===window.charliflixLibrarySmoke.queue&&document.getElementById('video').paused&&!document.getElementById('video').getAttribute('src')"));
+            evaluate(web, "document.querySelector('#favorite-channels .channel-card[data-id=\"51\"]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,button:0,clientX:20,clientY:20}));true");
+            awaitJavascript(web, "document.getElementById('favorite-remove-dialog').open", "true");
+            assertEquals("Long press asks before removing the favorite", "1", evaluate(web, "document.querySelectorAll('#favorite-channels .channel-card[data-id=\"51\"]').length"));
+            evaluate(web, "document.querySelector('#favorite-remove-dialog .primary-button').click();true");
+            awaitJavascript(web, "document.querySelectorAll('#favorite-channels .channel-card').length", "0");
+            evaluate(web, "document.getElementById('search-channels').click();true");
+            awaitJavascript(web, "document.querySelectorAll('.channel-search-result[data-id=\"51\"]').length", "1");
+            evaluate(web, "document.querySelector('.channel-search-result[data-id=\"51\"]').click();document.getElementById('close-channel-search').click();document.getElementById('open-settings').click();document.getElementById('settings-advanced').click();document.getElementById('close-settings').click();true");
+            awaitJavascript(web, "document.querySelector('.feed-control').hidden", "false");
+            activity = recreateActivity(activity);
+            web = awaitPlayer(activity);
+            awaitJavascript(web, "document.querySelectorAll('#favorite-channels .channel-card[data-id=\"51\"]').length", "1");
+            assertEquals("Saved Favorites and Advanced preference survive a new document", "true", evaluate(web, "JSON.parse(localStorage.getItem('charliflix:favorites:v1')).ids.join(',')==='51'&&window.CharliflixSettings.isAdvancedEnabled()"));
+            evaluate(web, "document.querySelector('#favorite-channels .channel-card[data-id=\"51\"]').dispatchEvent(new Event('contextmenu',{bubbles:true,cancelable:true}));document.querySelector('#favorite-remove-dialog .primary-button').click();true");
+            awaitJavascript(web, "document.querySelectorAll('#favorite-channels .channel-card').length", "0");
+            activity = recreateActivity(activity);
+            web = awaitPlayer(activity);
+            assertEquals("Intentionally empty Favorites is not seeded again", "true", evaluate(web, "document.querySelectorAll('#favorite-channels .channel-card').length===0&&JSON.parse(localStorage.getItem('charliflix:favorites:v1')).ids.length===0&&document.querySelectorAll('#network-channels .channel-card').length===5"));
+            assertEquals("The search and recreation checks do not start video", "true", evaluate(web, "document.getElementById('video').paused&&!document.getElementById('video').getAttribute('src')"));
+        } finally {
+            if (activity != null && !activity.isDestroyed()) {
+                WebView current = awaitPlayer(activity);
+                evaluate(current, restoreStorageScript(saved, "favorites", "charliflix:favorites:v1") + restoreStorageScript(saved, "advanced", "charliflix:advanced-settings:v1") + "true");
+                finishAndWait(activity);
+            }
+        }
+    }
+
+    private String restoreStorageScript(JSONObject saved, String field, String key) throws Exception {
+        return saved.isNull(field) ? "localStorage.removeItem(" + JSONObject.quote(key) + ");" : "localStorage.setItem(" + JSONObject.quote(key) + "," + JSONObject.quote(saved.getString(field)) + ");";
+    }
+
+    private Activity recreateActivity(Activity activity) throws Exception {
+        Instrumentation instrumentation = getInstrumentation();
+        Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(MainActivity.class.getName(), null, false);
+        instrumentation.runOnMainSync(activity::recreate);
+        Activity recreated = instrumentation.waitForMonitorWithTimeout(monitor, 10000);
+        instrumentation.removeMonitor(monitor);
+        assertNotNull("Activity recreated with persistent device preferences", recreated);
+        return recreated;
+    }
+
+    private void installSearchFixture(WebView web, AtomicReference<String> latestRequest) {
+        getInstrumentation().runOnMainSync(() -> {
+            WebViewClient original = web.getWebViewClient();
+            web.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return original.shouldOverrideUrlLoading(view, request); }
+                @Override public void onPageFinished(WebView view, String url) { original.onPageFinished(view, url); }
+                @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    if ("127.0.0.1".equals(request.getUrl().getHost()) && "/api/catalog/channels".equals(request.getUrl().getPath())) {
+                        latestRequest.set(request.getUrl().toString());
+                        long now = System.currentTimeMillis();
+                        String json = "{\"channels\":[{\"id\":\"51\",\"name\":\"Fixture ABC\",\"enabled\":true,\"feeds\":[],\"matchedProgrammes\":[{\"title\":\"Fixture Show\",\"subtitle\":\"Fixture Episode\",\"episode\":\"S01E01\",\"start\":" + (now - 60000) + ",\"end\":" + (now + 60000) + "}]}],\"nextCursor\":null,\"total\":1}";
+                        return new WebResourceResponse("application/json", "UTF-8", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+                    }
+                    return original.shouldInterceptRequest(view, request);
+                }
+            });
+        });
+    }
+
     public void testEmbeddedBackendAndActivityRecreation() throws Exception {
         Instrumentation instrumentation = getInstrumentation();
         Context context = instrumentation.getTargetContext();
@@ -394,19 +503,21 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
 
     private WebView awaitPlayer(Activity activity) throws Exception {
         long deadline = android.os.SystemClock.elapsedRealtime() + 20000;
-        String lastCount = "no WebView";
+        String lastState = "no WebView";
         while (android.os.SystemClock.elapsedRealtime() < deadline) {
             AtomicReference<WebView> current = new AtomicReference<>();
             getInstrumentation().runOnMainSync(() -> current.set(findWebView(activity.findViewById(android.R.id.content))));
             WebView web = current.get();
             if (web != null) {
-                String count = evaluate(web, "document.querySelectorAll('.channel-card').length");
-                lastCount = count;
-                if (count.matches("[0-9]+") && Integer.parseInt(count) >= 10) return web;
+                // Empty Favorites is intentional and persists across launches;
+                // readiness cannot depend on the old fixed eleven-card lineup.
+                String ready = evaluate(web, "!!window.CharliflixPlayerControls&&!!window.CharliflixSettings&&!!document.querySelector('#network-channels .channel-card[data-mainlineup=\"true\"]')&&!document.getElementById('open-guide').disabled");
+                lastState = ready;
+                if ("true".equals(ready)) return web;
             }
             Thread.sleep(150);
         }
-        throw new AssertionError("Real player UI did not load its channel list (last count=" + lastCount
+        throw new AssertionError("Real player UI did not initialize (last ready=" + lastState
                 + ", finishing=" + activity.isFinishing() + ", destroyed=" + activity.isDestroyed() + ")");
     }
 
