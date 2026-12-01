@@ -82,7 +82,7 @@
     const lifecycle=new AbortController();
     const node=(tag,className,content)=>{const value=document.createElement(tag);if(className)value.className=className;if(content!==undefined)value.textContent=content;return value;};
     const removal=node('dialog','favorites-remove-dialog');removal.id='favorite-remove-dialog';removal.setAttribute('aria-labelledby','favorite-remove-title');
-    const title=node('h2','', 'Remove favorite?');title.id='favorite-remove-title';
+    const title=node('h2','', 'Remove from favorites?');title.id='favorite-remove-title';
     const description=node('p'),actions=node('div','remove-actions');
     const keep=node('button','secondary-button','Cancel'),remove=node('button','primary-button','Remove');keep.type=remove.type='button';
     actions.append(keep,remove);removal.append(title,description,actions);document.body.append(removal);

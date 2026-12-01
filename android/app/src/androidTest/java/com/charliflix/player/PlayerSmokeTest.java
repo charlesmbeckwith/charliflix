@@ -108,6 +108,13 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
             Intent launch = new Intent().setClassName(context.getPackageName(), MainActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity = instrumentation.startActivitySync(launch);
             WebView web = awaitPlayer(activity);
+            // The guide owns programme labels and may replace direct DOM
+            // fixtures after an asynchronous real-provider response. Reload
+            // under deterministic local guide metadata before measuring them.
+            installLayoutGuideFixture(web);
+            instrumentation.runOnMainSync(web::reload);
+            awaitJavascript(web, "!![...document.querySelectorAll('.channel-now')].find(label=>label.textContent==='The Extremely Long Television Show Name And Its Special Anniversary Presentation')", "true");
+            web = awaitPlayer(activity);
             awaitJavascript(web, "innerWidth>innerHeight", "true");
             assertLongTextLayout(context, web, "landscape");
             shell("wm size 540x1032");
@@ -129,7 +136,12 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
         awaitJavascript(web, "window.charliflixLayoutSmoke.ready===true", "true");
         evaluate(web, "window.charliflixLayoutSmoke={baseline:(()=>{const r=document.getElementById('screen').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}})()};for(const card of document.querySelectorAll('.channel-card')){card.querySelector('.channel-name').textContent='A Very Long Channel Name That Must Never Reach Into The Video Panel';card.querySelector('.channel-now').textContent='The Extremely Long Television Show Name And Its Special Anniversary Presentation';let episode=card.querySelector('.channel-episode');if(!episode){episode=document.createElement('span');episode.className='channel-episode';card.querySelector('.channel-copy').appendChild(episode)}episode.hidden=false;episode.textContent='Season 12 Episode 24: A Very Long Episode Name That Needs Its Own Scrolling Text Row'}window.CharliflixScrollText?.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>window.charliflixLayoutSmoke.ready=true));true");
         awaitJavascript(web, "window.charliflixLayoutSmoke.ready===true", "true");
-        awaitJavascript(web, "!!document.querySelector('.channel-now.scroll-text.is-overflowing.text-visible .scroll-text-track')", "true");
+        assertEquals("Channel labels retain usable width inside the list", "true", evaluate(web, "[...document.querySelectorAll('.channel-copy')].every(copy=>copy.clientWidth>=24)"));
+        try {
+            awaitJavascript(web, "!!document.querySelector('.channel-now.scroll-text.is-overflowing.text-visible .scroll-text-track')", "true");
+        } catch (AssertionError failure) {
+            fail("Visible overflowing show marquee did not initialize (" + orientation + "): " + evaluate(web, "JSON.stringify({width:innerWidth,height:innerHeight,labels:[...document.querySelectorAll('.channel-now')].map(label=>({text:label.textContent,classes:label.className,width:label.clientWidth,rect:label.getBoundingClientRect().toJSON(),trackWidth:label.firstElementChild?.getBoundingClientRect().width}))})"));
+        }
         assertContinuousShowMarquee(web);
         String encoded = evaluate(web, "JSON.stringify((()=>{const b=document.querySelector('.sidebar').getBoundingClientRect(),s=document.getElementById('screen').getBoundingClientRect();return {orientation:'" + orientation + "',width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,documentHeight:document.documentElement.scrollHeight,sidebarRight:b.right,baseline:window.charliflixLayoutSmoke.baseline,screen:{x:s.x,y:s.y,width:s.width,height:s.height},cards:[...document.querySelectorAll('.channel-card')].map(card=>{const r=card.getBoundingClientRect(),p=card.closest('section').getBoundingClientRect();return {right:r.right,sectionRight:p.right}}),scrollingLabels:document.querySelectorAll('.channel-card .scroll-text.is-overflowing').length}})())");
         String json = new JSONArray("[" + encoded + "]").getString(0);
@@ -408,6 +420,34 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
                         long now = System.currentTimeMillis();
                         String json = "{\"channels\":[{\"id\":\"51\",\"name\":\"Fixture ABC\",\"enabled\":true,\"feeds\":[],\"matchedProgrammes\":[{\"title\":\"Fixture Show\",\"subtitle\":\"Fixture Episode\",\"episode\":\"S01E01\",\"start\":" + (now - 60000) + ",\"end\":" + (now + 60000) + "}]}],\"nextCursor\":null,\"total\":1}";
                         return new WebResourceResponse("application/json", "UTF-8", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+                    }
+                    return original.shouldInterceptRequest(view, request);
+                }
+            });
+        });
+    }
+
+    private void installLayoutGuideFixture(WebView web) {
+        getInstrumentation().runOnMainSync(() -> {
+            WebViewClient original = web.getWebViewClient();
+            web.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return original.shouldOverrideUrlLoading(view, request); }
+                @Override public void onPageFinished(WebView view, String url) { original.onPageFinished(view, url); }
+                @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    if ("127.0.0.1".equals(request.getUrl().getHost()) && "/api/guide".equals(request.getUrl().getPath())) {
+                        try {
+                            long now = System.currentTimeMillis();
+                            JSONArray channels = new JSONArray();
+                            String ids = request.getUrl().getQueryParameter("ids");
+                            for (String id : (ids == null ? "339,1054,310,317,298,303,51,52,53,54,300" : ids).split(",")) {
+                                JSONObject programme = new JSONObject().put("id", id + ":smoke").put("channelId", id).put("start", now - 3600000).put("end", now + 3600000)
+                                        .put("title", "The Extremely Long Television Show Name And Its Special Anniversary Presentation")
+                                        .put("subtitle", "A Very Long Episode Name That Needs Its Own Scrolling Text Row").put("episode", "S12E24");
+                                channels.put(new JSONObject().put("id", id).put("status", "ready").put("programmes", new JSONArray().put(programme)));
+                            }
+                            String json = new JSONObject().put("status", "ready").put("from", now - 3600000).put("until", now + 3600000).put("channels", channels).toString();
+                            return new WebResourceResponse("application/json", "UTF-8", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+                        } catch (org.json.JSONException invalid) { throw new AssertionError("Invalid local layout guide fixture", invalid); }
                     }
                     return original.shouldInterceptRequest(view, request);
                 }

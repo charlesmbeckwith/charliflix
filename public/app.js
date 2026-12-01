@@ -410,13 +410,14 @@
     const extra=labels.length>1?` The available feeds have been tried (${labels.join(' → ')}).`:'';
     fail(`${message}${extra} You can retry or choose a feed manually.`,stalled&&Boolean(archivePlayback));
   }
+  function channelRegion(channel) { return ({US:'USA',GB:'UK',CA:'Canada',AU:'Australia',NZ:'New Zealand'})[channel.country||'US']||'International'; }
   function select(channel) {
     state.selected = channel;
     const name=names[channel.id]||channel.name;
     $('now-title').textContent=name;
     $('small-channel').textContent=initials[channel.id]||name.slice(0,2);
     $('channel-description').replaceChildren(document.createTextNode(name+' '));
-    const region=document.createElement('span');region.className='muted-text';region.textContent=channel.playbackType==='file'?'· Archive rotation':'· USA feed';$('channel-description').append(region);
+    const region=document.createElement('span');region.className='muted-text';region.textContent=channel.playbackType==='file'?'· Archive rotation':`· ${channelRegion(channel)} feed`;$('channel-description').append(region);
     $('welcome-detail').textContent=`${name} is one click away.`;
     $('start-watching').querySelector('span').textContent=`Watch ${name}`;
     for(const card of document.querySelectorAll('.channel-card')) card.setAttribute('aria-pressed',String(card.dataset.id===channel.id));
@@ -505,13 +506,13 @@
       const prefix=personal?(favorite?'favorite-':'network-'):'';
       const button=document.createElement('button');button.type='button';button.className='channel-card';button.dataset.id=channel.id;button.dataset.mainlineup='true';button.disabled=channel.enabled===false;button.setAttribute('aria-pressed',String(state.selected?.id===channel.id));button.setAttribute('aria-label',`Watch ${names[channel.id]||channel.name}`);
       const badge=document.createElement('span');badge.className='channel-badge';badge.textContent=initials[channel.id]||channel.name.slice(0,2);
-      const label=document.createElement('span');label.className='channel-copy';const title=document.createElement('span');title.className='channel-name';title.textContent=names[channel.id]||channel.name;const detail=document.createElement('span');detail.className='channel-meta';const feedCount=playableFeeds(channel).length;detail.textContent=channel.enabled===false?'Temporarily unavailable':channel.playbackType==='file'?'Spelunkr 54 · Our rotation':feedCount>1?`USA · ${feedCount} feeds`:'USA feed';const now=document.createElement('span');now.className='channel-now';now.id=`${prefix}channel-now-${channel.id}`;now.dataset.channelNow=channel.id;now.textContent=channel.currentProgramme?.title||'Loading guide…';const episode=document.createElement('span');episode.className='channel-episode';episode.id=`${prefix}channel-episode-${channel.id}`;episode.dataset.channelEpisode=channel.id;episode.hidden=true;const watched=document.createElement('span');watched.className='watched-badge channel-watched';watched.id=`${prefix}channel-watched-${channel.id}`;watched.dataset.channelWatched=channel.id;watched.textContent='✓ Watched';watched.hidden=true;watched.setAttribute('aria-label','Episode watched');button.setAttribute('aria-describedby',`${now.id} ${episode.id}`);label.append(title,now,episode,watched,detail);
+      const label=document.createElement('span');label.className='channel-copy';const title=document.createElement('span');title.className='channel-name';title.textContent=names[channel.id]||channel.name;const detail=document.createElement('span');detail.className='channel-meta';const feedCount=playableFeeds(channel).length;detail.textContent=channel.enabled===false?'Temporarily unavailable':channel.playbackType==='file'?'Spelunkr 54 · Our rotation':feedCount>1?`${channelRegion(channel)} · ${feedCount} feeds`:`${channelRegion(channel)} feed`;const now=document.createElement('span');now.className='channel-now';now.id=`${prefix}channel-now-${channel.id}`;now.dataset.channelNow=channel.id;now.textContent=channel.currentProgramme?.title||'Loading guide…';const episode=document.createElement('span');episode.className='channel-episode';episode.id=`${prefix}channel-episode-${channel.id}`;episode.dataset.channelEpisode=channel.id;episode.hidden=true;const watched=document.createElement('span');watched.className='watched-badge channel-watched';watched.id=`${prefix}channel-watched-${channel.id}`;watched.dataset.channelWatched=channel.id;watched.textContent='✓ Watched';watched.hidden=true;watched.setAttribute('aria-label','Episode watched');button.setAttribute('aria-describedby',`${now.id} ${episode.id}`);label.append(title,now,episode,watched,detail);
       const dot=document.createElement('span');dot.className='selection-indicator';dot.setAttribute('aria-hidden','true');button.append(badge,label,dot);
       const activate=()=>{if(channel.enabled===false)return;nativeSuspended=false;start(channel);};
       if(personal&&favorite)libraryController.attachFavoriteInteractions(button,channel,activate);else button.addEventListener('click',activate);
       $(favorite?'favorite-channels':'network-channels').append(button);
     }
-    $('favorite-count').textContent=String(favoriteCount).padStart(2,'0');$('network-count').textContent=String(networkCount).padStart(2,'0');$('lineup-summary').textContent=`${channels.length} channels · USA feeds · Local playback`;
+    $('favorite-count').textContent=String(favoriteCount).padStart(2,'0');$('network-count').textContent=String(networkCount).padStart(2,'0');const total=new Set(rows.map(row=>String(row.channel.id))).size;$('lineup-summary').textContent=`${total} ${total===1?'channel':'channels'} · Your lineup`;
   }
   $('start-watching').addEventListener('click',()=>{if(state.selected){nativeSuspended=false;start(state.selected);}});
   $('retry').addEventListener('click',()=>{if(state.selected){nativeSuspended=false;start(state.selected,{feed:state.feed});}});

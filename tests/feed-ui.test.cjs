@@ -1160,3 +1160,13 @@ test('native PiP clears player popovers before hiding the app controls',async()=
   assert.equal(opened,false);assert.equal(closes,1);assert.equal(p.body.classList.contains('picture-in-picture'),true);
   p.setPip(false);assert.equal(p.body.classList.contains('theater-mode'),true);assert.equal(closes,1);
 });
+
+
+test('international favorites use their actual region in the lineup and current-channel description',async()=>{
+  const p=await player([channel('gb-example',{name:'UK Example',country:'GB',pinned:true})]);
+  assert.equal(p.get('channel-description').children.find(node=>node.className==='muted-text').textContent,'· UK feed');
+  const button=p.get('favorite-channels').children[0];
+  const detail=button.children.find(node=>node.className==='channel-copy').children.find(node=>node.className==='channel-meta');
+  assert.equal(detail.textContent,'UK · 2 feeds');
+  assert.equal(p.get('lineup-summary').textContent,'1 channel · Your lineup');
+});
