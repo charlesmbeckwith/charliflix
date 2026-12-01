@@ -22,6 +22,7 @@ function player(android = true) {
   };
   function add(id, x, y, options = {}) {
     const element = { id, ...options, clicks: 0, scrolled: 0,
+      dataset: options.dataset || (options.channel ? {id:options.channelId || id, mainlineup:options.mainlineup === false ? 'false' : 'true'} : {}),
       disabled: options.disabled || false,
       getAttribute: name => name === 'aria-pressed' ? String(Boolean(element.selected)) : null,
       getClientRects: () => element.hidden ? [] : [{}],
@@ -90,6 +91,23 @@ test('controller channel shortcuts wrap the lineup but leave an open guide alone
   assert.equal(p.document.activeElement, close, 'focus cannot leave the modal');
   p.key('ArrowDown');
   assert.equal(p.document.activeElement, show);
+});
+
+test('shoulder channel changes deduplicate Favorites and Networks and ignore library result cards', () => {
+  const p = player();
+  const first = p.add('favorite-339', 0, 100, {channel:true, channelId:'339', selected:true});
+  const duplicate = p.add('network-339', 0, 180, {channel:true, channelId:'339', selected:true});
+  const second = p.add('network-310', 0, 260, {channel:true, channelId:'310'});
+  const library = p.add('library-317', 0, 340, {channel:true, channelId:'317', mainlineup:false});
+  p.key('PageDown');
+  assert.equal(second.clicks, 1);
+  assert.equal(duplicate.clicks, 0);
+  p.key('PageDown');
+  assert.equal(first.clicks, 1);
+  assert.equal(library.clicks, 0);
+  p.modal(p.add('library-search', 200, 20));
+  assert.equal(p.key('PageDown').defaultPrevented, false);
+  assert.equal(library.clicks, 0);
 });
 
 test('controller navigation preserves editing, range adjustment, modifiers and prior handlers', () => {

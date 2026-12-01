@@ -26,6 +26,23 @@ test('the same standalone model loads in a browser global without CommonJS or ti
   assert.equal(scheduler.list().length, 1);
 });
 
+test('registering resolved catalog channels expands scheduling without dropping an existing queue', () => {
+  let time = base;
+  const storage = memoryStorage();
+  const tuned = [];
+  const scheduler = createScheduler({channelIds:['339'], storage, now:()=>time, onTune:item=>tuned.push(item)});
+  assert.equal(scheduler.add(event()).ok, true);
+  assert.equal(scheduler.add(event('sky-sports', base+120000)).code, 'unknown-channel');
+  assert.deepEqual(scheduler.registerChannelIds(['sky-sports', '339', '../outside', '', null]), {ok:true,added:1});
+  assert.equal(scheduler.add(event('sky-sports', base+120000)).ok, true);
+  scheduler.registerChannelIds([]);
+  assert.equal(scheduler.list().length, 2, 'removing visible favorites cannot shrink the registered schedule whitelist');
+  time=base+60000;
+  assert.equal(scheduler.tick().tuned[0].channelId, '339');
+  assert.equal(tuned.length, 1);
+  assert.equal(scheduler.list()[0].channelId, 'sky-sports');
+});
+
 test('a due tune is removed from storage before execution and never repeats after a callback failure or restart', () => {
   let time = base;
   let tuned = 0;

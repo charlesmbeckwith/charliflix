@@ -98,6 +98,18 @@
     function list() { return items.map(copy); }
     function next() { return items.length ? copy(items[0]) : null; }
     function has(channelId, start) { return items.some(item => item.channelId === channelId && item.start === start); }
+    // The library can resolve additional trusted catalog channels after startup.
+    // Registration only expands the whitelist; removing a favorite must never
+    // discard its already-saved scheduled switch. Refresh still runs under the
+    // caller's cross-context storage lock.
+    function registerChannelIds(values) {
+      let added = 0;
+      for (const id of values || []) {
+        if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || channelIds.has(id)) continue;
+        channelIds.add(id); added++;
+      }
+      return { ok: true, added };
+    }
 
     function refresh() {
       const loaded = readStored(now());
@@ -176,7 +188,7 @@
       } finally { ticking = false; }
     }
 
-    return Object.freeze({ list, next, has, add, cancel, toggle, tick, refresh });
+    return Object.freeze({ list, next, has, add, cancel, toggle, tick, refresh, registerChannelIds });
   }
 
   return Object.freeze({ createScheduler, STORAGE_KEY, STORAGE_VERSION, MAX_ITEMS, MAX_TITLE, HORIZON_MS, GRACE_MS });

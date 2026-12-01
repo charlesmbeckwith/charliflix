@@ -6,7 +6,7 @@ Actual launch, sound, playback and controller behavior on the Nova still need de
 
 ## Install and update
 
-1. On the Nova, open [Charliflix Releases](https://github.com/charlesmbeckwith/charliflix/releases/latest) and download **Charliflix-v0.3.13-Android-arm64.apk**.
+1. On the Nova, open [Charliflix Releases](https://github.com/charlesmbeckwith/charliflix/releases/latest) and download **Charliflix-v0.3.14-Android-arm64.apk**.
 2. Open the downloaded APK. If Android asks, allow this browser or file manager to install the downloaded app, then approve installation.
 3. Open **Charliflix** from the launcher and choose a channel.
 
@@ -24,7 +24,7 @@ For future versions, use **Check for updates** in Charliflix, download the relea
 | L1 / R1 | Previous / next channel, while the guide is closed |
 | Start | Toggle theater mode |
 
-Touch controls remain available. Feed selection and volume use their normal control behavior. The lineup scrolls independently from the video.
+Touch controls remain available. Favorites and Networks each scroll beneath their fixed heading. Search Channels adds or removes favorites without starting playback; hold a favorite to confirm removal. Favorites, Advanced settings and remembered working feeds survive normal updates. Manual feed selection is off by default in Settings → Advanced settings. Seek buttons stay visible; PiP, Fit and then Theater move into More as space requires. The full volume slider remains inline whenever it fits, with a volume popover only on narrower surfaces.
 
 While video plays, pressing Home or switching apps opens Android's floating picture-in-picture player on supported devices. PiP starts enabled; Settings can disable it, and Android's app permissions must allow PiP. The floating player has a play/pause action. Returning to Charliflix restores the ordinary layout without overwriting the saved theater setting.
 

@@ -66,7 +66,12 @@
     } else if (event.key === 'MediaPlayPause' && !event.repeat && (scope === document || scope === document.fullscreenElement)) {
       if (activate(document.getElementById('play-toggle'))) event.preventDefault();
     } else if ((event.key === 'PageUp' || event.key === 'PageDown') && !event.repeat && (scope === document || scope === document.fullscreenElement)) {
-      const channels = Array.from(document.querySelectorAll('.channel-card')).filter(element => !element.disabled);
+      const seen = new Set();
+      const channels = Array.from(document.querySelectorAll('.channel-card')).filter(element => {
+        const id = element.dataset?.id;
+        if (element.disabled || element.dataset?.mainlineup !== 'true' || !id || seen.has(id)) return false;
+        seen.add(id); return true;
+      });
       if (!channels.length) return;
       const index = channels.findIndex(element => element.getAttribute('aria-pressed') === 'true');
       const direction = event.key === 'PageDown' ? 1 : -1;

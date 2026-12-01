@@ -47,7 +47,7 @@ backend. They do not record broadcasts on disk. Monitor the server's transfer,
 memory and CPU usage as viewers are added. Upstream availability can differ
 between a residential connection and a VPS.
 
-Guide schedules, watched history and themes stay in each browser's local storage.
+Favorites, remembered working feeds, Advanced settings, guide schedules, watched history and themes stay in each browser's local storage.
 They are separate from desktop/Android profiles and other browsers. Keeping the
 same HTTPS origin preserves that browser profile across deployments; clearing
 website data removes it. Scheduled switches require the page to stay active;

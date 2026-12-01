@@ -280,11 +280,12 @@ def build(root: Path, output: Path) -> None:
             shutil.copy2(root / "LICENSE", payload / "LICENSE")
         (payload / "config").mkdir()
         shutil.copy2(root / "config" / "channels.json", payload / "config" / "channels.json")
+        shutil.copy2(root / "config" / "catalog.json", payload / "config" / "catalog.json")
         (payload / "lib").mkdir()
         for source in (root / "lib").glob("*.cjs"):
             shutil.copy2(source, payload / "lib" / source.name)
         (payload / "public").mkdir()
-        for name in ("app.js", "android-controls.js", "watch-history.js", "settings-ui.js", "scroll-text.js", "guide-model.js", "guide-ui.js", "styles.css", "index.html", "favicon.svg"):
+        for name in ("app.js", "android-controls.js", "channel-library.js", "player-controls.js", "watch-history.js", "settings-ui.js", "scroll-text.js", "guide-model.js", "guide-ui.js", "styles.css", "index.html", "favicon.svg"):
             shutil.copy2(root / "public" / name, payload / "public" / name)
         (payload / "mac").mkdir()
         for name in ("main.cjs", "runtime.cjs", "preload.cjs", "updates.cjs"):

@@ -43,11 +43,11 @@ function world(initial = []) {
   } };
   const settle = async () => { await new Promise(setImmediate); await tail; await new Promise(setImmediate); };
 
-  async function player({ supported = true, response = listings(), history, channels = [{ id: '339', name: 'Cartoon Network' }, { id: '310', name: 'Comedy Central' }] } = {}) {
+  async function player({ supported = true, response = listings(), history, registryChannels, channels = [{ id: '339', name: 'Cartoon Network' }, { id: '310', name: 'Comedy Central' }] } = {}) {
     const nodes = new Map(), windowListeners = {}, documentListeners = {}, tuned = [], fetches = [];
     const currentProgrammes = [];
     const descendants = root => root.children.flatMap(child => [child, ...descendants(child)]);
-    const matches = (element, selector) => selector === '[data-programme-key]' ? element.dataset.programmeKey !== undefined : selector === '[data-guide-channel]' ? element.dataset.guideChannel !== undefined : selector.startsWith('.') && element.className.split(/\s+/).includes(selector.slice(1));
+    const matches = (element, selector) => selector === '[data-programme-key]' ? element.dataset.programmeKey !== undefined : selector === '[data-guide-channel]' ? element.dataset.guideChannel !== undefined : selector === '[data-channel-now]' ? element.dataset.channelNow !== undefined : selector === '[data-channel-episode]' ? element.dataset.channelEpisode !== undefined : selector === '[data-channel-watched]' ? element.dataset.channelWatched !== undefined : selector.startsWith('.') && element.className.split(/\s+/).includes(selector.slice(1));
     class Element {
       constructor(id = '') { this.id = id; this.children = []; this.listeners = {}; this.dataset = {}; this.style = {}; this.attributes = {}; this.className = ''; this.hidden = false; this.disabled = false; this.open = false; this.textContent = ''; }
       get id() { return this._id; }
@@ -69,7 +69,7 @@ function world(initial = []) {
     const document = {
       body: get('body'), activeElement: get('open-guide'), hidden: false,
       getElementById: get, createElement: () => new Element(),
-      querySelectorAll: selector => selector === '[data-open-guide]' ? [get('open-guide'), get('open-guide-player')] : [],
+      querySelectorAll: selector => selector === '[data-open-guide]' ? [get('open-guide'), get('open-guide-player')] : [...nodes.values()].filter(element => matches(element, selector)),
       addEventListener(name, callback) { (documentListeners[name] ??= []).push(callback); },
     };
     class ClockDate extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } }
@@ -80,7 +80,7 @@ function world(initial = []) {
       addEventListener(name, callback) { (windowListeners[name] ??= []).push(callback); },
       fetch: async url => {
         fetches.push(url);
-        const result = typeof response === 'function' ? response() : response;
+        const result = await (typeof response === 'function' ? response(url) : response);
         if (result instanceof Error) throw result;
         return { ok: true, json: async () => JSON.parse(JSON.stringify(result)) };
       },
@@ -92,7 +92,7 @@ function world(initial = []) {
     context.window = context;
     vm.runInContext(modelSource, context, { filename: 'public/guide-model.js' });
     vm.runInContext(uiSource, context, { filename: 'public/guide-ui.js' });
-    const controller = context.CharliflixGuide.create({ channels, history, channelName: channel => channel.name, onCurrentProgrammes: value => currentProgrammes.push(value), onTune: channelId => tuned.push({ channelId, locked: activeLocks > 0, remaining: queue() }) });
+    const controller = context.CharliflixGuide.create({ channels, registryChannels, history, channelName: channel => channel.name, onCurrentProgrammes: value => currentProgrammes.push(value), onTune: channelId => tuned.push({ channelId, locked: activeLocks > 0, remaining: queue() }) });
     await settle();
     return {
       get, document, controller, tuned, fetches, currentProgrammes,
@@ -150,6 +150,80 @@ test('guide scheduling requires explicit conflict replacement and a persisted de
   assert.equal(p.tuned.length, 1);
   assert.ok(w.writes.every(write => write.locked));
   assert.ok(w.lockCalls.every(name => name === STORAGE_KEY));
+  p.controller.destroy();
+});
+
+test('dynamic guide channels deduplicate visible rows and retain scheduled channels after favorite removal', async () => {
+  const response = listings();
+  response.channels.push({id:'sky-sports',status:'ready',programmes:[programme('sky-sports',base-15*minute),programme('sky-sports',base+60*minute)]});
+  const registered = [{id:'339',name:'Cartoon Network'},{id:'310',name:'Comedy Central'},{id:'sky-sports',name:'Sky Sports'}];
+  const w = world(), p = await w.player({response,channels:[registered[0]],registryChannels:registered.slice(0,2)});
+  await p.open();await p.clickProgramme('339',programme().start);
+  await p.controller.setChannels([registered[2],registered[2]],{registryChannels:registered});
+  assert.equal(p.get('guide-grid').querySelectorAll('[data-guide-channel]').length,1);
+  assert.equal(p.get('guide-grid').querySelectorAll('[data-guide-channel]')[0].dataset.guideChannel,'sky-sports');
+  await p.clickProgramme('sky-sports',base+60*minute);
+  assert.deepEqual(w.queue().map(item=>item.channelId),['339','sky-sports']);
+  await p.controller.setChannels([],{registryChannels:[]});
+  assert.equal(p.get('guide-grid').querySelectorAll('[data-guide-channel]').length,0);
+  assert.deepEqual(w.queue().map(item=>item.channelId),['339','sky-sports']);
+  assert.equal(p.currentProgrammes.at(-1)['sky-sports'].title,'Programme sky-sports');
+  await w.advance(30*minute);
+  assert.equal(p.tuned[0].channelId,'339','removing a favorite cannot cancel its persisted scheduled tune');
+  assert.equal(w.queue()[0].channelId,'sky-sports');
+  assert.equal(Object.hasOwn(p.currentProgrammes.at(-1),'sky-sports'),true,'registry metadata remains available when a channel is outside the visible guide');
+  p.controller.destroy();
+});
+
+test('now, episode and watched labels update in every duplicate sidebar row', async () => {
+  const response = listings(), history=historyFixture();
+  Object.assign(response.channels[0].programmes[0],{subtitle:'Episode title',episode:'S01E01'});
+  history.setWatched(response.channels[0].programmes[0],true);
+  const w=world(),p=await w.player({response,history});
+  for(const pane of ['favorites','networks']){
+    p.get(`${pane}-now`).dataset.channelNow='339';
+    p.get(`${pane}-episode`).dataset.channelEpisode='339';
+    p.get(`${pane}-watched`).dataset.channelWatched='339';
+  }
+  await p.controller.setChannels([{id:'339',name:'Cartoon Network'}]);
+  for(const pane of ['favorites','networks']){
+    assert.equal(p.get(`${pane}-now`).textContent,'Programme 339');
+    assert.equal(p.get(`${pane}-episode`).textContent,'Episode title · S01E01');
+    assert.equal(p.get(`${pane}-watched`).hidden,false);
+  }
+  assert.equal(p.get('channel-now-339').textContent,'Programme 339','the old singleton label remains supported');
+  p.controller.destroy();
+});
+
+test('registered library guide lookups use batches of at most fifty and merge their rows', async () => {
+  const channels=Array.from({length:121},(_,index)=>({id:String(10000+index),name:`Channel ${index}`}));
+  const w=world(),p=await w.player({channels,response:url=>{
+    const ids=new URL(url,'https://fixture.example').searchParams.get('ids').split(',');
+    assert(ids.length<=50);
+    return {status:'ready',from:base-minute,until:base+120*minute,channels:ids.map(id=>({id,status:'ready',programmes:[programme(id,base-minute)]}))};
+  }});
+  assert.equal(p.fetches.length,3);
+  const requested=p.fetches.flatMap(url=>new URL(url,'https://fixture.example').searchParams.get('ids').split(','));
+  assert.equal(new Set(requested).size,121);
+  assert.equal(Object.keys(p.currentProgrammes.at(-1)).length,121);
+  await p.open();
+  assert.equal(p.get('guide-grid').querySelectorAll('[data-guide-channel]').length,121);
+  p.controller.destroy();
+});
+
+test('resolving a new favorite during an in-flight guide request refreshes the expanded registry', async () => {
+  let release,first=true;
+  const w=world(),p=await w.player({channels:[{id:'339',name:'Cartoon Network'}],response:()=>{
+    if(first){first=false;return new Promise(resolve=>{release=resolve;});}
+    return listings();
+  }});
+  const update=p.controller.setChannels([{id:'310',name:'Comedy Central'}]);
+  release(listings());await update;
+  assert.equal(p.fetches.length,2);
+  const finalIds=new URL(p.fetches.at(-1),'https://fixture.example').searchParams.get('ids').split(',');
+  assert.deepEqual(finalIds,['339','310']);
+  await p.open();
+  assert.equal(p.get('guide-grid').querySelectorAll('[data-guide-channel]')[0].dataset.guideChannel,'310');
   p.controller.destroy();
 });
 

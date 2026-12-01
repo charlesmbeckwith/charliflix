@@ -1,0 +1,2346 @@
+{
+  "version": 1,
+  "channels": [
+    {
+      "id": "us-acc-network",
+      "name": "ACC Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "ACC Network US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ACC Network US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "ACC Network",
+        "number": "612"
+      }
+    },
+    {
+      "id": "us-altitude-sports",
+      "name": "Altitude Sports",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Altitude Sports HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Altitude Sports HD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Altitude Sports",
+        "number": "413"
+      }
+    },
+    {
+      "id": "us-bbc-america",
+      "name": "BBC America",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "BBC America US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "BBC America US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "BBC America HD",
+        "number": "264"
+      }
+    },
+    {
+      "id": "us-bein-sports",
+      "name": "beIN Sports",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "beIN Sports HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "beIN Sports HD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "beIN Sports",
+        "number": "1412"
+      }
+    },
+    {
+      "id": "us-bein-sports-xtra",
+      "name": "beIN Sports Xtra",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "beIN Sports Xtra FHD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "beIN Sports Xtra FHD US",
+        "code": ""
+      }
+    },
+    {
+      "id": "us-bet",
+      "name": "BET",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "BET UHD US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "BET UHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "BET HD",
+        "number": "329"
+      }
+    },
+    {
+      "id": "us-cbs-sports-golazo-network",
+      "name": "CBS Sports Golazo Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "CBS Sports Golazo Network FHD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "CBS Sports Golazo Network FHD US",
+        "code": ""
+      }
+    },
+    {
+      "id": "us-chicago-sports-network",
+      "name": "Chicago Sports Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Chicago Sports Network CHSN US",
+        "CHSN"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Chicago Sports Network CHSN US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Chicago Sports Network",
+        "number": "25"
+      }
+    },
+    {
+      "id": "us-cnbc",
+      "name": "CNBC",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "CNBC US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "CNBC US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "CNBC HD",
+        "number": "355"
+      }
+    },
+    {
+      "id": "us-disney-channel",
+      "name": "Disney Channel",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Disney Channel US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Disney Channel US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Disney Channel East HD",
+        "number": "290"
+      }
+    },
+    {
+      "id": "us-espn",
+      "name": "ESPN",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "ESPN HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ESPN HD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "ESPN HD",
+        "number": "206"
+      }
+    },
+    {
+      "id": "us-espn2",
+      "name": "ESPN2",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "ESPN 2 FHD US",
+        "ESPN 2"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ESPN 2 FHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "ESPN2 HD",
+        "number": "209"
+      }
+    },
+    {
+      "id": "us-espnews",
+      "name": "ESPNews",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "ESPN News FHD US",
+        "ESPN News",
+        "ESPNEWS"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ESPN News FHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "ESPNEWS HD",
+        "number": "207"
+      }
+    },
+    {
+      "id": "us-espnu",
+      "name": "ESPNU",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "ESPN U FHD US",
+        "ESPN U"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ESPN U FHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "ESPNU HD",
+        "number": "208"
+      }
+    },
+    {
+      "id": "us-fox-news",
+      "name": "Fox News",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "FOX NEWS UHD US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "FOX NEWS UHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Fox News Channel HD",
+        "number": "360"
+      }
+    },
+    {
+      "id": "us-fox-soccer-plus",
+      "name": "Fox Soccer Plus",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Fox Soccer Plus HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Fox Soccer Plus HD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Fox Soccer Plus HD",
+        "number": "621"
+      }
+    },
+    {
+      "id": "us-fox-sports-1",
+      "name": "Fox Sports 1",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Fox Sports 1 FHD US",
+        "FS1"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Fox Sports 1 FHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Fox Sports 1 US HD",
+        "number": "219"
+      }
+    },
+    {
+      "id": "us-fox-sports-2",
+      "name": "Fox Sports 2",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Fox Sports 2 FHD US",
+        "FS2"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Fox Sports 2 FHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Fox Sports 2 US HD",
+        "number": "618"
+      }
+    },
+    {
+      "id": "us-golf-channel",
+      "name": "Golf Channel",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Golf Channel FHD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Golf Channel FHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Golf Channel HD",
+        "number": "218"
+      }
+    },
+    {
+      "id": "us-hallmark-channel",
+      "name": "Hallmark Channel",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Hallmark Channel US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Hallmark Channel US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Hallmark Channel HD",
+        "number": "312"
+      }
+    },
+    {
+      "id": "us-history",
+      "name": "History",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "History US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "History US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "History HD",
+        "number": "269"
+      }
+    },
+    {
+      "id": "us-lifetime",
+      "name": "Lifetime",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Lifetime UHD US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Lifetime UHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Lifetime East HD",
+        "number": "252"
+      }
+    },
+    {
+      "id": "us-marquee-sports-network",
+      "name": "Marquee Sports Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Marquee Sports Network FHD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Marquee Sports Network FHD US",
+        "code": ""
+      }
+    },
+    {
+      "id": "us-masn",
+      "name": "MASN",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "MASN US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "MASN US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Masn",
+        "number": "432"
+      }
+    },
+    {
+      "id": "us-mlb-network",
+      "name": "MLB Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "MLB Network HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "MLB Network HD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "MLB Network HD",
+        "number": "213"
+      }
+    },
+    {
+      "id": "us-monumental-sports-network",
+      "name": "Monumental Sports Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Monumental Sports Network US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Monumental Sports Network US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Monumental Sports Network",
+        "number": "424"
+      }
+    },
+    {
+      "id": "us-msg",
+      "name": "MSG",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "MSG HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "MSG HD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "MSG Network",
+        "number": "634"
+      }
+    },
+    {
+      "id": "us-nba-tv",
+      "name": "NBA TV",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "NBA TV FHD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "NBA TV FHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "NBA TV HD",
+        "number": "216"
+      }
+    },
+    {
+      "id": "us-nesn-plus",
+      "name": "NESN+",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "NESN+ HD US",
+        "NESN Plus"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "NESN+ HD US",
+        "code": ""
+      }
+    },
+    {
+      "id": "us-nfl-network",
+      "name": "NFL Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "NFL Network HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "NFL Network HD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "NFL Network HD",
+        "number": "212"
+      }
+    },
+    {
+      "id": "us-nhl-network",
+      "name": "NHL Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "NHL Network HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "NHL Network HD US",
+        "code": ""
+      }
+    },
+    {
+      "id": "us-nickelodeon",
+      "name": "Nickelodeon",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Nickelodeon US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Nickelodeon US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Nickelodeon East HD",
+        "number": "299"
+      }
+    },
+    {
+      "id": "us-sec-network",
+      "name": "SEC Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "ESPN SEC Network US",
+        "ESPN SEC"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ESPN SEC Network US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "SEC Network HD",
+        "number": "611"
+      }
+    },
+    {
+      "id": "us-showtime-extreme",
+      "name": "Showtime Extreme",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Showtime Extreme US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Showtime Extreme US",
+        "code": ""
+      }
+    },
+    {
+      "id": "us-space-city-home-network",
+      "name": "Space City Home Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Space City Home Network US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Space City Home Network US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Space City Home Network",
+        "number": "674"
+      }
+    },
+    {
+      "id": "us-sportsnet-new-york",
+      "name": "SportsNet New York",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "SportsNet New York FHD US",
+        "SNY"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "SportsNet New York FHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "SNY SportsNet New York",
+        "number": "639"
+      }
+    },
+    {
+      "id": "us-tbs",
+      "name": "TBS",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "TBS UHD US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TBS UHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "TBS East HD",
+        "number": "247"
+      }
+    },
+    {
+      "id": "us-tennis-channel",
+      "name": "Tennis Channel",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Tennis Channel HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Tennis Channel HD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Tennis Channel HD",
+        "number": "217"
+      }
+    },
+    {
+      "id": "us-tlc",
+      "name": "TLC",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "TLC UHD US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TLC UHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "TLC HD (US)",
+        "number": "280"
+      }
+    },
+    {
+      "id": "us-tnt",
+      "name": "TNT",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "TNT US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TNT US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "TNT HD",
+        "number": "245"
+      }
+    },
+    {
+      "id": "us-travel-channel",
+      "name": "Travel Channel",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Travel Channel US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Travel Channel US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "The Travel Channel HD",
+        "number": "277"
+      }
+    },
+    {
+      "id": "us-trutv",
+      "name": "truTV",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Tru TV UHD US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Tru TV UHD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Tru TV HD",
+        "number": "246"
+      }
+    },
+    {
+      "id": "us-tv-one",
+      "name": "TV One",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "TV One US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TV One US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "TV One",
+        "number": "328"
+      }
+    },
+    {
+      "id": "us-universal-kids",
+      "name": "Universal Kids",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Universal Kids US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Universal Kids US",
+        "code": ""
+      }
+    },
+    {
+      "id": "us-usa-network",
+      "name": "USA Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "USA Network US"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "USA Network US",
+        "code": "us"
+      },
+      "guide": {
+        "guide": "US",
+        "name": "USA Network East HD",
+        "number": "242"
+      }
+    },
+    {
+      "id": "us-willow-cricket",
+      "name": "Willow Cricket",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "Willow Cricket HD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Willow Cricket HD US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Willow Cricket HD",
+        "number": "625"
+      }
+    },
+    {
+      "id": "us-wwe-network",
+      "name": "WWE Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "WWE Network FHD US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "WWE Network FHD US",
+        "code": ""
+      }
+    },
+    {
+      "id": "us-yes-network",
+      "name": "YES Network",
+      "enabled": true,
+      "country": "US",
+      "language": "en",
+      "aliases": [
+        "YES Network US"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "YES Network US",
+        "code": ""
+      },
+      "guide": {
+        "guide": "US",
+        "name": "Yes Network",
+        "number": "1702"
+      }
+    },
+    {
+      "id": "gb-bbc-four",
+      "name": "BBC Four",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "BBC Four FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "BBC Four FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "UK - BBC FOUR",
+        "number": "109"
+      }
+    },
+    {
+      "id": "gb-bbc-one",
+      "name": "BBC One",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "BBC One FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "BBC One FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-bbc-three",
+      "name": "BBC Three",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "BBC Three FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "BBC Three FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "UK - BBC Three HD",
+        "number": "1014"
+      }
+    },
+    {
+      "id": "gb-bbc-two",
+      "name": "BBC Two",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "BBC Two FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "BBC Two FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-channel-4",
+      "name": "Channel 4",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Channel 4 FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Channel 4 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Channel 4 HD",
+        "number": "1021"
+      }
+    },
+    {
+      "id": "gb-channel-5",
+      "name": "Channel 5",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Channel 5 FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Channel 5 FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-discovery-channel",
+      "name": "Discovery Channel",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Discovery Channel FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Discovery Channel FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Discovery Channel HD",
+        "number": "427"
+      }
+    },
+    {
+      "id": "gb-eurosport-1",
+      "name": "Eurosport 1",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Eurosport 1 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Eurosport 1 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Eurosport 1",
+        "number": "462"
+      }
+    },
+    {
+      "id": "gb-eurosport-2",
+      "name": "Eurosport 2",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Eurosport 2 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Eurosport 2 FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-itv-1",
+      "name": "ITV 1",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "ITV 1 FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ITV 1 FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-itv-2",
+      "name": "ITV 2",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "ITV 2 FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ITV 2 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "UK - ITV 2",
+        "number": "664"
+      }
+    },
+    {
+      "id": "gb-itv-3",
+      "name": "ITV 3",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "ITV 3 FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ITV 3 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "UK - ITV 3",
+        "number": "669"
+      }
+    },
+    {
+      "id": "gb-itv-4",
+      "name": "ITV 4",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "ITV 4 FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ITV 4 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "UK - ITV4 HD",
+        "number": "674"
+      }
+    },
+    {
+      "id": "gb-laliga-tv",
+      "name": "LaLiga TV",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "LaLiga TV FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "LaLiga TV FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-national-geographic",
+      "name": "National Geographic",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "National Geographic FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "National Geographic FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "National Geographic HD",
+        "number": "778"
+      }
+    },
+    {
+      "id": "gb-premier-sports-1",
+      "name": "Premier Sports 1",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Premier Sports 1 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Premier Sports 1 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Premier Sports 1",
+        "number": "867"
+      }
+    },
+    {
+      "id": "gb-premier-sports-2",
+      "name": "Premier Sports 2",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Premier Sports 2 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Premier Sports 2 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Premier Sports 2",
+        "number": "869"
+      }
+    },
+    {
+      "id": "gb-red-bull-tv",
+      "name": "Red Bull TV",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Red Bull TV FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Red Bull TV FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-sky-max",
+      "name": "Sky Max",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Max FHD UK"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Max FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-sky-sports-action",
+      "name": "Sky Sports Action",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Action FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Action FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Sky Sports Action HD",
+        "number": "1072"
+      }
+    },
+    {
+      "id": "gb-sky-sports-arena",
+      "name": "Sky Sports Arena",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Arena FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Arena FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-sky-sports-cricket",
+      "name": "Sky Sports Cricket",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Cricket FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Cricket FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Sky Sports Cricket",
+        "number": "1079"
+      }
+    },
+    {
+      "id": "gb-sky-sports-f1",
+      "name": "Sky Sports F1",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports F1 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports F1 FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-sky-sports-football",
+      "name": "Sky Sports Football",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Football FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Football FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-sky-sports-golf",
+      "name": "Sky Sports Golf",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Golf FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Golf FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Sky Sports Golf HD",
+        "number": "1002"
+      }
+    },
+    {
+      "id": "gb-sky-sports-main-event",
+      "name": "Sky Sports Main Event",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Main Event FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Main Event FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Sky Sports Main Event",
+        "number": "1000"
+      }
+    },
+    {
+      "id": "gb-sky-sports-mix",
+      "name": "Sky Sports Mix",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Mix FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Mix FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Sky Sports Mix HD",
+        "number": "1094"
+      }
+    },
+    {
+      "id": "gb-sky-sports-premier-league",
+      "name": "Sky Sports Premier League",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Premier League FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Premier League FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-sky-sports-racing",
+      "name": "Sky Sports Racing",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Racing FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Racing FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Sky Sports Racing",
+        "number": "1101"
+      }
+    },
+    {
+      "id": "gb-sky-sports-tennis",
+      "name": "Sky Sports Tennis",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Sky Sports Tennis FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sports Tennis FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "Sky Sports Tennis",
+        "number": "1103"
+      }
+    },
+    {
+      "id": "gb-tnt-sports-1",
+      "name": "TNT Sports 1",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "TNT Sports 1 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TNT Sports 1 FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-tnt-sports-2",
+      "name": "TNT Sports 2",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "TNT Sports 2 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TNT Sports 2 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "TNT Sports 2",
+        "number": "1246"
+      }
+    },
+    {
+      "id": "gb-tnt-sports-3",
+      "name": "TNT Sports 3",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "TNT Sports 3 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TNT Sports 3 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "TNT Sports 3",
+        "number": "1248"
+      }
+    },
+    {
+      "id": "gb-tnt-sports-4",
+      "name": "TNT Sports 4",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "TNT Sports 4 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TNT Sports 4 FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-tnt-sports-5",
+      "name": "TNT Sports 5",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "TNT Sports 5 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TNT Sports 5 FHD UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "TNT Sports 5",
+        "number": "1251"
+      }
+    },
+    {
+      "id": "gb-tnt-sports-6",
+      "name": "TNT Sports 6",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "TNT Sports 6 UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TNT Sports 6 UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "TNT Sports 6",
+        "number": "1254"
+      }
+    },
+    {
+      "id": "gb-tnt-sports-8",
+      "name": "TNT Sports 8",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "TNT Sports 8 UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TNT Sports 8 UK",
+        "code": ""
+      },
+      "guide": {
+        "guide": "UK",
+        "name": "TNT Sports 8",
+        "number": "1260"
+      }
+    },
+    {
+      "id": "gb-viaplay-sports-1",
+      "name": "Viaplay Sports 1",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Viaplay Sports 1 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Viaplay Sports 1 FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "gb-viaplay-sports-2",
+      "name": "Viaplay Sports 2",
+      "enabled": true,
+      "country": "GB",
+      "language": "en",
+      "aliases": [
+        "Viaplay Sports 2 FHD UK"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Viaplay Sports 2 FHD UK",
+        "code": ""
+      }
+    },
+    {
+      "id": "ca-cp24",
+      "name": "CP24",
+      "enabled": true,
+      "country": "CA",
+      "language": "en",
+      "aliases": [
+        "CP24 HD CA"
+      ],
+      "sports": false,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "CP24 HD CA",
+        "code": ""
+      }
+    },
+    {
+      "id": "ca-tsn-2",
+      "name": "TSN 2",
+      "enabled": true,
+      "country": "CA",
+      "language": "en",
+      "aliases": [
+        "TSN 2 FHD CA"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TSN 2 FHD CA",
+        "code": ""
+      }
+    },
+    {
+      "id": "ca-tsn-3",
+      "name": "TSN 3",
+      "enabled": true,
+      "country": "CA",
+      "language": "en",
+      "aliases": [
+        "TSN 3 FHD CA"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TSN 3 FHD CA",
+        "code": ""
+      }
+    },
+    {
+      "id": "ca-tsn-4",
+      "name": "TSN 4",
+      "enabled": true,
+      "country": "CA",
+      "language": "en",
+      "aliases": [
+        "TSN 4 FHD CA"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TSN 4 FHD CA",
+        "code": ""
+      }
+    },
+    {
+      "id": "ca-tsn-5",
+      "name": "TSN 5",
+      "enabled": true,
+      "country": "CA",
+      "language": "en",
+      "aliases": [
+        "TSN 5 FHD CA"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "TSN 5 FHD CA",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-bein-sports-1",
+      "name": "beIN Sports 1",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "beIN Sports 1 AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "beIN Sports 1 AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-espn-2",
+      "name": "ESPN 2",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "ESPN 2 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "ESPN 2 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-fox-sports-501",
+      "name": "Fox Sports 501",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Fox Sports 501 AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Fox Sports 501 AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-fox-sports-501-cricket",
+      "name": "FOX Sports 501 Cricket",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "FOX Sports 501 Cricket HD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "FOX Sports 501 Cricket HD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-fox-sports-502",
+      "name": "Fox Sports 502",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Fox Sports 502 AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Fox Sports 502 AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-fox-sports-503",
+      "name": "FOX Sports 503",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "FOX Sports 503 HD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "FOX Sports 503 HD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-fox-sports-505",
+      "name": "FOX Sports 505",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "FOX Sports 505 HD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "FOX Sports 505 HD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-fox-sports-506",
+      "name": "FOX Sports 506",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "FOX Sports 506 HD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "FOX Sports 506 HD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-fox-sports-507",
+      "name": "FOX Sports 507",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "FOX Sports 507 HD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "FOX Sports 507 HD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-fox-sports-news",
+      "name": "FOX Sports News",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "FOX Sports News HD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "FOX Sports News HD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-4",
+      "name": "Stan Sport 4",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 4 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 4 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-5",
+      "name": "Stan Sport 5",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 5 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 5 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-6",
+      "name": "Stan Sport 6",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 6 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 6 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-7",
+      "name": "Stan Sport 7",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 7 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 7 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-9",
+      "name": "Stan Sport 9",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 9 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 9 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-10",
+      "name": "Stan Sport 10",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 10 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 10 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-11",
+      "name": "Stan Sport 11",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 11 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 11 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-12",
+      "name": "Stan Sport 12",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 12 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 12 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-13",
+      "name": "Stan Sport 13",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 13 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 13 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-14",
+      "name": "Stan Sport 14",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 14 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 14 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-15",
+      "name": "Stan Sport 15",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 15 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 15 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-16",
+      "name": "Stan Sport 16",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 16 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 16 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-18",
+      "name": "Stan Sport 18",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 18 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 18 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "au-stan-sport-19",
+      "name": "Stan Sport 19",
+      "enabled": true,
+      "country": "AU",
+      "language": "en",
+      "aliases": [
+        "Stan Sport 19 FHD AU"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Stan Sport 19 FHD AU",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-1",
+      "name": "Sky Sport 1",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport 1 NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport 1 NZ",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-2",
+      "name": "Sky Sport 2",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport 2 NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport 2 NZ",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-3",
+      "name": "Sky Sport 3",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport 3 NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport 3 NZ",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-4",
+      "name": "Sky Sport 4",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport 4 NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport 4 NZ",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-5",
+      "name": "Sky Sport 5",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport 5 NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport 5 NZ",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-6",
+      "name": "Sky Sport 6",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport 6 NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport 6 NZ",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-7",
+      "name": "Sky Sport 7",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport 7 NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport 7 NZ",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-8",
+      "name": "Sky Sport 8",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport 8 NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport 8 NZ",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-9",
+      "name": "Sky Sport 9",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport 9 NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport 9 NZ",
+        "code": ""
+      }
+    },
+    {
+      "id": "nz-sky-sport-select",
+      "name": "Sky Sport Select",
+      "enabled": true,
+      "country": "NZ",
+      "language": "en",
+      "aliases": [
+        "Sky Sport Select NZ"
+      ],
+      "sports": true,
+      "source": {
+        "adapter": "cdnlive",
+        "name": "Sky Sport Select NZ",
+        "code": ""
+      }
+    }
+  ]
+}

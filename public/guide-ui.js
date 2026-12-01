@@ -7,8 +7,18 @@
   function create(options) {
     const $ = id => document.getElementById(id);
     const dialog = $('guide-dialog');
-    const channels = options.channels.map(channel => ({ id: String(channel.id), name: options.channelName(channel) }));
-    const channelMap = new Map(channels.map(channel => [channel.id, channel]));
+    const normalizeChannels = values => {
+      const result = new Map();
+      for (const channel of values || []) {
+        const id = String(channel?.id ?? '');
+        if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) continue;
+        const name = String(options.channelName?.(channel) || channel.name || id);
+        result.set(id, { id, name });
+      }
+      return [...result.values()];
+    };
+    let channels = normalizeChannels(options.channels);
+    const channelMap = new Map([...normalizeChannels(options.registryChannels), ...channels].map(channel => [channel.id, channel]));
     const model = window.CharliflixGuideModel;
     const history = options.history || window.CharliflixHistory;
     const locks = window.navigator?.locks;
@@ -22,6 +32,7 @@
     if (!schedulingAvailable) $('schedule-help').textContent = 'Automatic channel changes need storage and a current desktop app or browser with Web Locks support.';
 
     let data = null, loading = null, fetchedAt = 0, disposed = false;
+    let registryRevision = 0, fetchedRevision = -1;
     let windowStart = Math.floor(Date.now() / (30 * MINUTE)) * 30 * MINUTE;
     let pending = null, opener = null;
     let scheduleTimer, refreshTimer, clockTimer, toastTimer;
@@ -142,7 +153,7 @@
     }
 
     const scheduler = model.createScheduler({
-      channelIds: channels.map(channel => channel.id), storage,
+      channelIds: [...channelMap.keys()], storage,
       onTune(item) {
         close(true);
         options.onTune(item.channelId);
@@ -178,20 +189,25 @@
       scheduleTimer = setTimeout(() => { void transact(() => scheduler.tick()); }, Math.min(2_147_483_647, Math.max(backoff, 1, next.start - Date.now())));
     }
 
+    function labelNodes(attribute, key, id, legacyId) {
+      const matches = Array.from(document.querySelectorAll(`[${attribute}]`)).filter(element => element.dataset?.[key] === id);
+      const legacy = $(legacyId);
+      if (legacy && !matches.includes(legacy)) matches.push(legacy);
+      return matches;
+    }
     function updateNowLabels() {
       const current = Object.create(null);
-      for (const channel of channels) {
-        const label = $(`channel-now-${channel.id}`);
-        if (!label) continue;
+      for (const channel of channelMap.values()) {
         const programme = currentFor(channel.id);
         current[channel.id] = programme || null;
         const row = rowFor(channel.id);
         const text = programme?.title || (!data ? 'Loading guide…' : row?.status === 'unmapped' ? 'Guide not matched' : 'Listings unavailable');
-        if (label.textContent !== text) label.textContent = text;
-        label.title = programme ? `${programme.title} · ${range(programme)} · ${row?.scheduleNote || 'Eastern reference schedule'}` : row?.reason || text;
-        const episode = $(`channel-episode-${channel.id}`), badge = $(`channel-watched-${channel.id}`);
-        if (episode) { const text = episodeLabel(programme); if(episode.textContent !== text) episode.textContent = text; episode.hidden = !text; }
-        if (badge) { badge.hidden = !watched(programme); badge.title = 'This episode has already been watched'; }
+        for (const label of labelNodes('data-channel-now', 'channelNow', channel.id, `channel-now-${channel.id}`)) {
+          if (label.textContent !== text) label.textContent = text;
+          label.title = programme ? `${programme.title} · ${range(programme)} · ${row?.scheduleNote || 'Eastern reference schedule'}` : row?.reason || text;
+        }
+        for (const episode of labelNodes('data-channel-episode', 'channelEpisode', channel.id, `channel-episode-${channel.id}`)) { const text = episodeLabel(programme); if(episode.textContent !== text) episode.textContent = text; episode.hidden = !text; }
+        for (const badge of labelNodes('data-channel-watched', 'channelWatched', channel.id, `channel-watched-${channel.id}`)) { badge.hidden = !watched(programme); badge.title = 'This episode has already been watched'; }
       }
       options.onCurrentProgrammes?.(current);
     }
@@ -322,24 +338,65 @@
     }
 
     async function refresh(force = false) {
-      if (loading || disposed) return loading;
+      if (disposed) return;
+      if (loading) { await loading; if (!disposed && fetchedRevision !== registryRevision) return refresh(true); return; }
       const cacheTime = !data || data.status !== 'ready' || data.partial ? MINUTE : REFRESH;
-      if (!force && fetchedAt && Date.now() - fetchedAt < cacheTime) return;
+      if (!force && fetchedRevision === registryRevision && fetchedAt && Date.now() - fetchedAt < cacheTime) return;
+      const revision = registryRevision;
+      const ids = [...channelMap.keys()];
       $('guide-refresh').disabled = true;
       loading = (async () => {
+        // Even an empty registry settles after the loading promise is assigned.
+        await Promise.resolve();
         try {
-          const response = await fetch('/api/guide', { signal: controller.signal });
-          if (!response.ok) throw new Error('Guide unavailable');
-          const result = await response.json();
-          if (!Array.isArray(result.channels) || !['ready', 'stale', 'unavailable'].includes(result.status)) throw new Error('Guide unavailable');
-          data = result; fetchedAt = Date.now();
+          const batches = [];
+          for (let offset = 0; offset < ids.length; offset += 50) batches.push(ids.slice(offset, offset + 50));
+          const results = [];
+          // Bound both request size and concurrency. Each backend guide lookup
+          // uses the existing country cache, rather than fetching per channel.
+          for (const batch of batches) {
+            try {
+              const response = await fetch(`/api/guide?ids=${encodeURIComponent(batch.join(','))}`, { signal: controller.signal });
+              if (!response.ok) throw new Error('Guide unavailable');
+              const result = await response.json();
+              if (!Array.isArray(result.channels) || !['ready', 'stale', 'unavailable'].includes(result.status)) throw new Error('Guide unavailable');
+              results.push({ ...result, channels: result.channels.filter(row => batch.includes(String(row.id))) });
+            } catch {
+              if (disposed) return;
+              const usable = data && data.until > Date.now();
+              results.push({ ...(usable ? data : {}), status: usable ? 'stale' : 'unavailable', partial: true, channels: usable ? data.channels.filter(row => batch.includes(String(row.id))) : [] });
+            }
+          }
+          const rows = new Map();
+          for (const result of results) for (const row of result.channels) rows.set(String(row.id), row);
+          const starts = results.map(result => result.from).filter(Number.isSafeInteger);
+          const ends = results.map(result => result.until).filter(Number.isSafeInteger);
+          const ready = results.some(result => result.status === 'ready'), stale = results.some(result => result.status === 'stale');
+          data = { ...(results[0] || {}), status: ready ? 'ready' : stale ? 'stale' : 'unavailable',
+            partial: results.some(result => result.partial || result.status !== 'ready'), channels: [...rows.values()],
+            from: starts.length ? Math.min(...starts) : null, until: ends.length ? Math.max(...ends) : null };
         } catch {
           if (disposed) return;
           if (data && data.until > Date.now()) data = { ...data, status: 'stale' };
           else data = { status: 'unavailable', channels: [] };
-        } finally { fetchedAt = Date.now(); loading = null; $('guide-refresh').disabled = false; if (!disposed) render(); }
+        } finally { fetchedAt = Date.now(); fetchedRevision = revision; loading = null; $('guide-refresh').disabled = false; if (!disposed) render(); }
       })();
       return loading;
+    }
+
+    async function setChannels(values, settings = {}) {
+      if (disposed) return;
+      channels = normalizeChannels(values);
+      let added = false;
+      for (const channel of [...normalizeChannels(settings.registryChannels), ...channels]) {
+        if (!channelMap.has(channel.id)) added = true;
+        channelMap.set(channel.id, channel);
+      }
+      scheduler.registerChannelIds([...channelMap.keys()]);
+      if (added) registryRevision++;
+      render();
+      await transact(() => ({ ok: true }));
+      await refresh(added);
     }
 
     async function open() {
@@ -384,7 +441,7 @@
     refreshTimer = setInterval(() => { void refresh(); }, REFRESH);
     clockTimer = setInterval(() => { updateNowLabels(); if (dialog.open) renderGrid(); if ((data?.status !== 'ready' || data?.partial) && !document.hidden) void refresh(); }, 30_000);
     render(); void refresh(); void transact(() => scheduler.tick()); armSchedule();
-    return { open, close, isOpen: () => dialog.open || details.open, toggle: () => dialog.open ? close() : void open(), destroy() {
+    return { open, close, setChannels, isOpen: () => dialog.open || details.open, toggle: () => dialog.open ? close() : void open(), destroy() {
       disposed = true; controller.abort(); clearTimeout(scheduleTimer); clearTimeout(toastTimer); clearInterval(refreshTimer); clearInterval(clockTimer); cancelPresses(); unsubscribeHistory?.(); details.close(); details.remove?.();
     } };
   }

@@ -91,6 +91,9 @@
   const initials = { '339':'CN', '310':'CC', '317':'FX', '298':'FXX', '303':'AMC', '51':'abc', '52':'CBS', '53':'NBC', '54':'FOX', '210':'PBS', '300':'CW', '1054':'[as]' };
   const names = { '339':'Cartoon Network', '310':'Comedy Central', '317':'FX', '298':'FXX', '303':'AMC', '51':'ABC', '52':'CBS', '53':'NBC', '54':'FOX', '210':'PBS', '300':'CW' };
   const state = { channels:[], selected:null, hls:null, started:false, retries:0, mediaRecoveries:0, generation:0, retryTimer:null, stallTimer:null, muted:false, volume:0.75, feed:null, attemptedFeeds:new Set(), feedChoices:Object.create(null), fallbackFrom:'', startupDelay:35000, receivedPlayback:false, recoverableStall:false, lastTime:0, lastProgressAt:0 };
+  let personalStorage;try{personalStorage=window.localStorage||localStorage;}catch{}
+  const feedMemory=window.CharliflixLibrary?.createFeedMemory?.({storage:personalStorage});
+  let libraryController=null;
   let archivePlayback=null, archiveController=null, archiveTimer=null;
   let nativeSuspended=false;
   let pictureInPicture=false, webPictureInPicture=false, pipBusy=false, pipEntryDeadline=0, currentProgrammes={}, watchSample=null;
@@ -99,7 +102,8 @@
   let sessionStart=null, archiveShifted=false, seekFeedbackTimer=null, tap=null, pointerStart=null, lastTouchSeek=-Infinity;
   let mediaAnchor=null;
   const rewindLimit=300;
-  function resetWatchSample() { watchSample=null;window.CharliflixHistory?.flush(); }
+  function resetWatchSample() { watchSample=null;feedMemory?.reset();window.CharliflixHistory?.flush(); }
+  function sampleSuccessfulFeed() {feedMemory?.sample({channelId:state.selected?.id,feedId:state.feed?.id,generation:state.generation,position:video.currentTime,time:Date.now(),playing:state.started&&state.receivedPlayback&&!nativeSuspended&&!video.paused&&!video.seeking&&!video.error&&video.readyState>=2,stalled:document.body.dataset.playback!=='playing'});}
   function samplePlayback() {
     const clock=Date.now();
     const now=archivePlayback?archivePlayback.receivedAt+(video.currentTime-archivePlayback.startTime)*1000:mediaAnchor?mediaAnchor.time+(video.currentTime-mediaAnchor.position)*1000:clock;
@@ -123,7 +127,7 @@
   window.charliflixSetPictureInPicture=(enabled,options={})=>{
     pictureInPicture=enabled===true;
     webPictureInPicture=pictureInPicture&&options.native===false;
-    if(pictureInPicture){window.CharliflixSettings?.close();for(let i=0;i<2&&guideController?.isOpen();i++)guideController.close();}
+    if(pictureInPicture){window.CharliflixPlayerControls?.close();window.CharliflixSettings?.close();libraryController?.closeAll();for(let i=0;i<2&&guideController?.isOpen();i++)guideController.close();}
     document.body.classList.toggle('picture-in-picture',pictureInPicture&&!webPictureInPicture);
     document.body.classList.toggle('web-picture-in-picture',webPictureInPicture);
     if(!pictureInPicture)window.CharliflixScrollText?.refresh();
@@ -358,7 +362,7 @@
   function playableFeeds(channel) { return feedsFor(channel).filter(feed=>feed.enabled!==false); }
   function preferredFeed(channel) {
     const feeds=playableFeeds(channel);
-    return feeds.find(feed=>String(feed.id)===state.feedChoices[channel.id])||feeds.find(feed=>String(feed.id)===String(channel.defaultFeed))||feeds[0];
+    return feedMemory?.get(channel.id,feeds)||feeds.find(feed=>String(feed.id)===state.feedChoices[channel.id])||feeds.find(feed=>String(feed.id)===String(channel.defaultFeed))||feeds[0];
   }
   function renderFeeds(channel, feed) {
     $('feed-select').replaceChildren();
@@ -406,13 +410,14 @@
     const extra=labels.length>1?` The available feeds have been tried (${labels.join(' → ')}).`:'';
     fail(`${message}${extra} You can retry or choose a feed manually.`,stalled&&Boolean(archivePlayback));
   }
+  function channelRegion(channel) { return ({US:'USA',GB:'UK',CA:'Canada',AU:'Australia',NZ:'New Zealand'})[channel.country||'US']||'International'; }
   function select(channel) {
     state.selected = channel;
     const name=names[channel.id]||channel.name;
     $('now-title').textContent=name;
     $('small-channel').textContent=initials[channel.id]||name.slice(0,2);
     $('channel-description').replaceChildren(document.createTextNode(name+' '));
-    const region=document.createElement('span');region.className='muted-text';region.textContent=channel.playbackType==='file'?'· Archive rotation':'· USA feed';$('channel-description').append(region);
+    const region=document.createElement('span');region.className='muted-text';region.textContent=channel.playbackType==='file'?'· Archive rotation':`· ${channelRegion(channel)} feed`;$('channel-description').append(region);
     $('welcome-detail').textContent=`${name} is one click away.`;
     $('start-watching').querySelector('span').textContent=`Watch ${name}`;
     for(const card of document.querySelectorAll('.channel-card')) card.setAttribute('aria-pressed',String(card.dataset.id===channel.id));
@@ -491,19 +496,23 @@
     } else if(video.canPlayType('application/vnd.apple.mpegurl')) { video.src=source;tryPlay(); }
     else fail('This browser does not support the video format. Try a current version of Chrome, Edge or Safari.');
   }
-  function renderChannels(channels) {
+  function renderChannels(channels,personal) {
     $('favorite-channels').replaceChildren();$('network-channels').replaceChildren();
     let networkCount=0, favoriteCount=0;
-    for(const channel of channels){
+    const rows=personal?[...personal.favorites.map(channel=>({channel,favorite:true})),...personal.networks.map(channel=>({channel,favorite:false}))]:channels.map(channel=>({channel,favorite:channel.pinned===true||channel.category==='favorites'}));
+    for(const {channel,favorite} of rows){
       channel.id=String(channel.id);
-      const favorite=channel.pinned===true||channel.category==='favorites';if(favorite)favoriteCount++;else networkCount++;
-      const button=document.createElement('button');button.type='button';button.className='channel-card';button.dataset.id=channel.id;button.setAttribute('aria-pressed','false');button.setAttribute('aria-label',`Watch ${names[channel.id]||channel.name}`);
+      if(favorite)favoriteCount++;else networkCount++;
+      const prefix=personal?(favorite?'favorite-':'network-'):'';
+      const button=document.createElement('button');button.type='button';button.className='channel-card';button.dataset.id=channel.id;button.dataset.mainlineup='true';button.disabled=channel.enabled===false;button.setAttribute('aria-pressed',String(state.selected?.id===channel.id));button.setAttribute('aria-label',`Watch ${names[channel.id]||channel.name}`);
       const badge=document.createElement('span');badge.className='channel-badge';badge.textContent=initials[channel.id]||channel.name.slice(0,2);
-      const label=document.createElement('span');label.className='channel-copy';const title=document.createElement('span');title.className='channel-name';title.textContent=names[channel.id]||channel.name;const detail=document.createElement('span');detail.className='channel-meta';const feedCount=playableFeeds(channel).length;detail.textContent=channel.playbackType==='file'?'Spelunkr 54 · Our rotation':feedCount>1?`USA · ${feedCount} feeds`:'USA feed';const now=document.createElement('span');now.className='channel-now';now.id=`channel-now-${channel.id}`;now.textContent='Loading guide…';const episode=document.createElement('span');episode.className='channel-episode';episode.id=`channel-episode-${channel.id}`;episode.hidden=true;const watched=document.createElement('span');watched.className='watched-badge channel-watched';watched.id=`channel-watched-${channel.id}`;watched.textContent='✓ Watched';watched.hidden=true;watched.setAttribute('aria-label','Episode watched');button.setAttribute('aria-describedby',`${now.id} ${episode.id}`);label.append(title,now,episode,watched,detail);
-      const dot=document.createElement('span');dot.className='selection-indicator';dot.setAttribute('aria-hidden','true');button.append(badge,label,dot);button.addEventListener('click',()=>{nativeSuspended=false;start(channel);});
+      const label=document.createElement('span');label.className='channel-copy';const title=document.createElement('span');title.className='channel-name';title.textContent=names[channel.id]||channel.name;const detail=document.createElement('span');detail.className='channel-meta';const feedCount=playableFeeds(channel).length;detail.textContent=channel.enabled===false?'Temporarily unavailable':channel.playbackType==='file'?'Spelunkr 54 · Our rotation':feedCount>1?`${channelRegion(channel)} · ${feedCount} feeds`:`${channelRegion(channel)} feed`;const now=document.createElement('span');now.className='channel-now';now.id=`${prefix}channel-now-${channel.id}`;now.dataset.channelNow=channel.id;now.textContent=channel.currentProgramme?.title||'Loading guide…';const episode=document.createElement('span');episode.className='channel-episode';episode.id=`${prefix}channel-episode-${channel.id}`;episode.dataset.channelEpisode=channel.id;episode.hidden=true;const watched=document.createElement('span');watched.className='watched-badge channel-watched';watched.id=`${prefix}channel-watched-${channel.id}`;watched.dataset.channelWatched=channel.id;watched.textContent='✓ Watched';watched.hidden=true;watched.setAttribute('aria-label','Episode watched');button.setAttribute('aria-describedby',`${now.id} ${episode.id}`);label.append(title,now,episode,watched,detail);
+      const dot=document.createElement('span');dot.className='selection-indicator';dot.setAttribute('aria-hidden','true');button.append(badge,label,dot);
+      const activate=()=>{if(channel.enabled===false)return;nativeSuspended=false;start(channel);};
+      if(personal&&favorite)libraryController.attachFavoriteInteractions(button,channel,activate);else button.addEventListener('click',activate);
       $(favorite?'favorite-channels':'network-channels').append(button);
     }
-    $('favorite-count').textContent=String(favoriteCount).padStart(2,'0');$('network-count').textContent=String(networkCount).padStart(2,'0');$('lineup-summary').textContent=`${channels.length} channels · USA feeds · Local playback`;
+    $('favorite-count').textContent=String(favoriteCount).padStart(2,'0');$('network-count').textContent=String(networkCount).padStart(2,'0');const total=new Set(rows.map(row=>String(row.channel.id))).size;$('lineup-summary').textContent=`${total} ${total===1?'channel':'channels'} · Your lineup`;
   }
   $('start-watching').addEventListener('click',()=>{if(state.selected){nativeSuspended=false;start(state.selected);}});
   $('retry').addEventListener('click',()=>{if(state.selected){nativeSuspended=false;start(state.selected,{feed:state.feed});}});
@@ -515,10 +524,12 @@
   $('volume').addEventListener('input',event=>{video.volume=Number(event.target.value)/100;video.muted=video.volume===0;state.volume=video.volume;state.muted=video.muted;saveAudio();updateAudio();});
   $('go-live').addEventListener('click',()=>{if(archivePlayback){nativeSuspended=false;continueArchive();return;}const position=livePosition();if(Number.isFinite(position)){resetWatchSample();video.currentTime=position;state.lastTime=position;state.lastProgressAt=Date.now();}updateSeekControls();tryPlay(true);});
   $('theater').addEventListener('click',()=>setTheater(!theater));
-  window.charliflixBack=()=>{if(window.CharliflixSettings?.isOpen()){window.CharliflixSettings.close();return true;}if(guideController?.isOpen()){guideController.close();return true;}if(theater){setTheater(false);return true;}return false;};
+  window.charliflixBack=()=>{if(window.CharliflixPlayerControls?.close())return true;if(libraryController?.isOpen())return libraryController.close();if(window.CharliflixSettings?.isOpen()){window.CharliflixSettings.close();return true;}if(guideController?.isOpen()){guideController.close();return true;}if(theater){setTheater(false);return true;}return false;};
   document.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.repeat)return;
     if(event.isComposing)return;
+    if(window.CharliflixPlayerControls?.isOpen()){if(event.key==='Escape'){event.preventDefault();window.CharliflixPlayerControls.close();}return;}
+    if(libraryController?.isOpen()){if(event.key==='Escape'){event.preventDefault();libraryController.close();}return;}
     if(window.CharliflixSettings?.isOpen()){if(event.key==='Escape'){event.preventDefault();window.CharliflixSettings.close();}return;}
     if(event.key==='Escape'&&guideController?.isOpen()){event.preventDefault();guideController.close();}
     else if(!event.target.closest('input,textarea,select,[contenteditable]')&&event.key.toLowerCase()==='g'&&guideController){event.preventDefault();guideController.toggle();}
@@ -579,12 +590,13 @@
     if(!mediaAnchor)mediaAnchor={position:video.currentTime,time:Date.now()-Math.max(0,livePosition()-video.currentTime)*1000};
     $('idle-slate').hidden=true;$('error-overlay').hidden=true;$('loading-overlay').hidden=true;$('go-live').disabled=false;
     status('playing',archivePlayback?'Archive':'Live',archivePlayback?`${archivePlayback.programTitle} · Charliflix rotation`:`Watching live · ${feedLabel()}`);
-    showQuality();showTheaterControls();armStallTimer();armArchive();updateSeekControls();updatePictureInPictureControl();
+    showQuality();showTheaterControls();armStallTimer();armArchive();updateSeekControls();updatePictureInPictureControl();sampleSuccessfulFeed();
   }
   video.addEventListener('playing',()=>{if(state.started&&!nativeSuspended&&!video.paused&&!video.error&&($('error-overlay').hidden||state.recoverableStall))playbackStarted();});
   video.addEventListener('waiting',()=>{if(state.started&&!nativeSuspended&&$('error-overlay').hidden&&(!video.paused||!state.receivedPlayback)){$('loading-overlay').hidden=false;$('loading-text').textContent=`${feedProgress('Buffering')}…`;status('buffering','Buffering',feedProgress('Waiting for'));armStallTimer(state.receivedPlayback?playbackDelay():state.startupDelay);}});
   video.addEventListener('timeupdate',()=>{
     updateSeekControls();
+    sampleSuccessfulFeed();
     if(!state.started||nativeSuspended||video.paused||video.seeking||video.error){watchSample=null;return;}
     if(!$('error-overlay').hidden){
       if(!state.recoverableStall||!archivePlayback||video.readyState<2||video.currentTime-state.lastTime<=0.05)return;
@@ -615,10 +627,20 @@
     const nativeHandoff=document.hidden===true&&nativeFullscreenActive()&&state.receivedPlayback&&!video.paused;
     if(event?.persisted||pictureInPicture||browserPictureInPictureActive()||nativeHandoff||pipEntryDeadline>Date.now())return;
     clearTimeout(state.retryTimer);
-    clearArchive();guideController?.destroy();state.hls?.destroy();
+    clearArchive();guideController?.destroy();libraryController?.destroy();state.hls?.destroy();
   });
   try { setTheater(localStorage.getItem('channel-room:theater') === 'true'); } catch {}
   updateAudio();
   updatePictureInPictureControl();
-  fetch('/api/channels').then(response=>{if(!response.ok)throw new Error('The channel list is unavailable.');return response.json();}).then(data=>{state.channels=data.channels.filter(channel=>channel.enabled!==false);renderChannels(state.channels);let last='339';try{last=localStorage.getItem('channel-room:last-channel')||last;}catch{}const initial=state.channels.find(channel=>String(channel.id)===last)||state.channels[0];if(initial){select(initial);state.feed=preferredFeed(initial);renderFeeds(initial,state.feed);}else fail('No channels are configured.');if(window.CharliflixGuide&&window.CharliflixGuideModel){guideController=window.CharliflixGuide.create({channels:state.channels,channelName:channel=>names[channel.id]||channel.name,onCurrentProgrammes:programmes=>{currentProgrammes=programmes;},onTune:id=>{const channel=state.channels.find(item=>item.id===String(id));if(channel){nativeSuspended=false;start(channel);}}});}}).catch(error=>fail(error.message));
+  fetch('/api/channels').then(response=>{if(!response.ok)throw new Error('The channel list is unavailable.');return response.json();}).then(async data=>{
+    state.channels=data.channels.filter(channel=>channel.enabled!==false);
+    let last='339';try{last=personalStorage?.getItem('channel-room:last-channel')||last;}catch{}
+    if(typeof window.CharliflixLibrary?.createController==='function'){
+      libraryController=window.CharliflixLibrary.createController({document,storage:personalStorage,fetch,seedChannels:state.channels,seedIds:state.channels.filter(channel=>channel.pinned===true||channel.category==='favorites').map(channel=>channel.id),onChange:lineup=>{state.channels=lineup.channels;renderChannels(state.channels,lineup);void guideController?.setChannels?.(lineup.visibleChannels,{registryChannels:state.channels});}});
+      await libraryController.initialize(window.CharliflixLibrary.readRestoreIds(personalStorage,last));
+    }else renderChannels(state.channels);
+    const initial=state.channels.find(channel=>String(channel.id)===last&&channel.enabled!==false)||state.channels.find(channel=>channel.enabled!==false);
+    if(initial){select(initial);state.feed=preferredFeed(initial);renderFeeds(initial,state.feed);}else fail('No channels are configured.');
+    if(window.CharliflixGuide&&window.CharliflixGuideModel){guideController=window.CharliflixGuide.create({channels:libraryController?.visibleChannels()||state.channels,registryChannels:state.channels,channelName:channel=>names[channel.id]||channel.name,onCurrentProgrammes:programmes=>{currentProgrammes=programmes;},onTune:id=>{const channel=state.channels.find(item=>item.id===String(id));if(channel&&channel.enabled!==false){nativeSuspended=false;start(channel);}}});}
+  }).catch(error=>fail(error.message));
 })();
