@@ -36,7 +36,7 @@ Live-feed manual attempts have up to 35 seconds to start. Automatic fallback att
 
 The player fits the available window space while keeping the video's proportions. The channel lists scroll independently, so browsing channels keeps the video and controls in place. In narrow windows the lineup moves below the player and keeps its own scroll area.
 
-The lineup includes Cartoon Network, Comedy Central, FX, FXX, AMC, Adult Swim Archive and generic ABC, CBS, NBC, FOX and CW feeds. Network feeds are not guaranteed to be your local affiliates. PBS is currently disabled.
+The initial lineup includes Cartoon Network, Comedy Central, FX, FXX, AMC, Adult Swim Archive and generic ABC, CBS, NBC, FOX and CW feeds. Network feeds are not guaranteed to be your local affiliates. PBS is currently disabled.
 
 **Adult Swim Archive** uses the public archive recordings listed by [Spelunkr's Late Nite Swimclub, channel 54](https://spelunkr.tv/). These are older Adult Swim blocks rather than the current cable broadcast. Charliflix runs its **own rotation**, so its timing differs from Spelunkr's player. It seeks to the current position, honors recording trims and changes to the next block automatically. The current title and upcoming rotation appear in the guide, with roughly 24 hours of archive listings and scheduled channel switches. The **LIVE** button returns to the current rotation position. Public availability and source credit do not establish redistribution rights or legal clearance.
 
@@ -60,7 +60,7 @@ The app refreshes listings every 30 minutes and keeps a covered last-good guide 
 
 **Availability:** third-party feeds can lose sound, stall or disappear, and multiple player choices can fail together. The original site has seven player buttons. Players 1, 3 and 7 share a source; Player 2 uses an independent provider. The remaining slots use different embedded providers depending on the channel. An October 28, 2026 check covered those three slots across all ten channels; errors, interactive verification or stale content prevented additional working sources from those slots. See the [channel-by-channel findings](docs/feed-availability.md).
 
-CDNLiveTV uses the exact `ABC US`, `CBS US`, `NBC US` and `FOX US` entries in [its documented public free catalog](https://cdnlivetv.tv/). The app reads the public player's literal data without loading its page or scripts into the interface. Those network affiliates remain unidentified, so their guide listings stay unmatched. No corresponding cable or CW entries were found in that catalog.
+CDNLiveTV supplies the expanded [reviewed catalog](docs/catalog.md), including the existing generic ABC/CBS/NBC/FOX alternatives. The app reads each selected public player's literal data without loading its page or scripts into the interface. Generic affiliates remain unidentified, so their listings stay unmatched; new catalog channels receive guide listings only through explicit mappings.
 
 Version 0.3.6 follows the original site's move from dlive.sx to thedaddy.pk, saves verified alternate addresses, and recognizes the primary provider's newly observed edge. An update check can install an adapter repair, but availability still depends on the provider.
 
