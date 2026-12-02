@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Boots the shipped native runtime and real WebView; no TV feed is started. */
@@ -503,6 +504,96 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
                 finishAndWait(activity);
             }
         }
+    }
+
+    public void testAdultSwimControlsPreferenceIsIndependentAndDoesNotResizeOrTune() throws Exception {
+        Instrumentation instrumentation = getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        Intent launch = new Intent().setClassName(context.getPackageName(), MainActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity activity = instrumentation.startActivitySync(launch);
+        WebView web = awaitPlayer(activity);
+        JSONObject saved = new JSONObject(new JSONArray("[" + evaluate(web, "JSON.stringify({archive:localStorage.getItem('charliflix:adult-swim-controls:v1'),advanced:localStorage.getItem('charliflix:advanced-settings:v1'),channel:localStorage.getItem('channel-room:last-channel'),theater:localStorage.getItem('channel-room:theater')})") + "]").getString(0));
+        try {
+            // A missing archive preference must default off even when generic
+            // Advanced is on. Selecting the saved idle channel never tunes it.
+            evaluate(web, "localStorage.removeItem('charliflix:adult-swim-controls:v1');localStorage.setItem('charliflix:advanced-settings:v1','true');localStorage.setItem('channel-room:last-channel','1054');localStorage.setItem('channel-room:theater','false');true");
+            activity = recreateActivity(activity);
+            web = awaitPlayer(activity);
+            awaitJavascript(web, "document.getElementById('now-title').textContent==='Adult Swim Archive'", "true");
+            AtomicInteger blockRequests = new AtomicInteger();
+            installArchiveBlocksFixture(web, blockRequests);
+            evaluate(web, "document.getElementById('open-settings').click();true");
+            assertEquals("The separately labelled archive setting defaults off without a saved key", "true", evaluate(web, "document.querySelector('label[for=\"settings-advanced-adult-swim\"] strong').textContent==='Advanced Adult Swim Playback Controls'&&!document.getElementById('settings-advanced-adult-swim').checked&&!window.CharliflixSettings.isAdvancedAdultSwimEnabled()&&window.CharliflixSettings.isAdvancedEnabled()&&localStorage.getItem('charliflix:adult-swim-controls:v1')===null"));
+            evaluate(web, "document.getElementById('close-settings').click();true");
+            assertEquals("Default-off archive controls and chooser are hidden", "true", evaluate(web, "document.getElementById('archive-controls').hidden&&getComputedStyle(document.getElementById('archive-controls')).display==='none'&&!document.getElementById('archive-blocks-dialog').open"));
+            awaitStablePlayerLayout(web);
+            captureArchiveSettingsGeometry(web);
+            evaluate(web, "document.getElementById('open-settings').click();document.getElementById('settings-advanced-adult-swim').click();document.getElementById('close-settings').click();true");
+            awaitStablePlayerLayout(web);
+            assertEquals("Enabling archive controls persists independently and keeps seeking unavailable without media", "true", evaluate(web, "window.CharliflixSettings.isAdvancedAdultSwimEnabled()&&window.CharliflixSettings.isAdvancedEnabled()&&localStorage.getItem('charliflix:adult-swim-controls:v1')==='true'&&!document.getElementById('archive-controls').hidden&&getComputedStyle(document.getElementById('archive-controls')).position==='absolute'&&document.getElementById('archive-scrubber').disabled"));
+            assertArchiveSettingsGeometry(web);
+            assertEquals("Enabling idle archive controls does not fetch the block catalog", 0, blockRequests.get());
+            evaluate(web, "document.getElementById('open-settings').click();document.getElementById('settings-advanced').click();document.getElementById('close-settings').click();true");
+            assertEquals("Generic Advanced can be disabled without disabling archive controls", "true", evaluate(web, "!window.CharliflixSettings.isAdvancedEnabled()&&window.CharliflixSettings.isAdvancedAdultSwimEnabled()&&!document.getElementById('archive-controls').hidden"));
+            activity = recreateActivity(activity);
+            web = awaitPlayer(activity);
+            awaitJavascript(web, "document.getElementById('now-title').textContent==='Adult Swim Archive'&&!document.getElementById('archive-controls').hidden", "true");
+            assertEquals("Activity recreation preserves the separate archive opt-in and generic opt-out", "true", evaluate(web, "window.CharliflixSettings.isAdvancedAdultSwimEnabled()&&!window.CharliflixSettings.isAdvancedEnabled()&&document.getElementById('settings-advanced-adult-swim').checked&&!document.getElementById('settings-advanced').checked&&localStorage.getItem('charliflix:adult-swim-controls:v1')==='true'&&localStorage.getItem('charliflix:advanced-settings:v1')==='false'"));
+            AtomicInteger recreatedRequests = new AtomicInteger();
+            installArchiveBlocksFixture(web, recreatedRequests);
+            // Reload under the metadata interceptor so the complete saved-on
+            // startup, rather than only its settled document, is observed.
+            instrumentation.runOnMainSync(web::reload);
+            web = awaitPlayer(activity);
+            awaitJavascript(web, "document.getElementById('now-title').textContent==='Adult Swim Archive'&&!document.getElementById('archive-controls').hidden", "true");
+            awaitStablePlayerLayout(web);
+            captureArchiveSettingsGeometry(web);
+            assertEquals("Recreated idle archive controls have not requested the block catalog", 0, recreatedRequests.get());
+            // Only the loopback metadata endpoint is stubbed. Open the actual
+            // chooser, but never select its row or assign a video source.
+            evaluate(web, "document.getElementById('archive-browse').click();true");
+            awaitJavascript(web, "document.getElementById('archive-blocks-dialog').open&&document.querySelectorAll('#archive-blocks-results .archive-block').length===1", "true");
+            assertEquals("Browse performs one controlled metadata request", 1, recreatedRequests.get());
+            // Exercise the preference callback with an already-open chooser;
+            // the real Settings module and checkbox own the state change.
+            evaluate(web, "window.CharliflixSettings.open();document.getElementById('settings-advanced-adult-swim').click();document.getElementById('close-settings').click();true");
+            awaitStablePlayerLayout(web);
+            assertEquals("Opting out hides the overlay and dismisses its open chooser", "true", evaluate(web, "!window.CharliflixSettings.isAdvancedAdultSwimEnabled()&&!window.CharliflixSettings.isAdvancedEnabled()&&localStorage.getItem('charliflix:adult-swim-controls:v1')==='false'&&document.getElementById('archive-controls').hidden&&getComputedStyle(document.getElementById('archive-controls')).display==='none'&&!document.getElementById('archive-blocks-dialog').open"));
+            assertArchiveSettingsGeometry(web);
+            assertEquals("Settings, recreation and metadata browsing never tune or start media", "true", evaluate(web, "document.getElementById('video').paused&&!document.getElementById('video').getAttribute('src')&&!document.getElementById('video').currentSrc&&!document.getElementById('video').querySelector('source')&&document.getElementById('idle-slate').hidden===false"));
+        } finally {
+            if (activity != null && !activity.isDestroyed()) {
+                WebView current = awaitPlayer(activity);
+                evaluate(current, restoreStorageScript(saved, "archive", "charliflix:adult-swim-controls:v1") + restoreStorageScript(saved, "advanced", "charliflix:advanced-settings:v1") + restoreStorageScript(saved, "channel", "channel-room:last-channel") + restoreStorageScript(saved, "theater", "channel-room:theater") + "true");
+                finishAndWait(activity);
+            }
+        }
+    }
+
+    private void captureArchiveSettingsGeometry(WebView web) throws Exception {
+        evaluate(web, "window.charliflixArchiveSettingsGeometry=['#screen','#video','.stage','.player-controls'].map(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {selector,x:r.x,y:r.y,width:r.width,height:r.height}});true");
+    }
+
+    private void assertArchiveSettingsGeometry(WebView web) throws Exception {
+        assertEquals("Archive controls overlay leaves the video, stage and toolbar geometry unchanged", "true", evaluate(web, "window.charliflixArchiveSettingsGeometry.every(before=>{const after=document.querySelector(before.selector).getBoundingClientRect();return ['x','y','width','height'].every(key=>Math.abs(after[key]-before[key])<1)})"));
+    }
+
+    private void installArchiveBlocksFixture(WebView web, AtomicInteger requests) {
+        getInstrumentation().runOnMainSync(() -> {
+            WebViewClient original = web.getWebViewClient();
+            web.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return original.shouldOverrideUrlLoading(view, request); }
+                @Override public void onPageFinished(WebView view, String url) { original.onPageFinished(view, url); }
+                @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    if ("127.0.0.1".equals(request.getUrl().getHost()) && "/api/channels/1054/blocks".equals(request.getUrl().getPath())) {
+                        requests.incrementAndGet();
+                        String json = "{\"blocks\":[{\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaa\",\"title\":\"Local archive metadata fixture\",\"description\":\"Never selected for playback\",\"year\":2006,\"duration\":3600}],\"nextCursor\":null,\"total\":1,\"revision\":\"native-smoke\"}";
+                        return new WebResourceResponse("application/json", "UTF-8", new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+                    }
+                    return original.shouldInterceptRequest(view, request);
+                }
+            });
+        });
     }
 
     private String restoreStorageScript(JSONObject saved, String field, String key) throws Exception {

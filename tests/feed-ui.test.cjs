@@ -88,7 +88,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
     createElement() { const node = new Element(); created.push(node); return node; },
     createTextNode: text => ({ textContent: text }),
     querySelector: selector => selector === '.player-controls' ? controls : get(selector),
-    querySelectorAll: () => created.filter(node => node.className === 'channel-card'),
+    querySelectorAll: selector => selector?.includes('data-channel-now') ? created.filter(node=>node.dataset.channelNow==='1054') : selector?.includes('data-channel-episode') ? created.filter(node=>node.dataset.channelEpisode==='1054'||node.dataset.channelWatched==='1054') : created.filter(node => node.className === 'channel-card'),
     addEventListener(name, callback) { (documentListeners[name] ??= []).push(callback); },
   };
 
@@ -118,7 +118,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 
   const context = {
     document, Hls, console, URL, AbortController,
-    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixPlayerControls:options.controls, CharliflixLibrary:options.library, CharliflixHistory:options.history, CharliflixStats:options.stats, CharliflixStatsUI:options.statsUI, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
+    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixArchiveUI:options.archiveUI, CharliflixPlayerControls:options.controls, CharliflixLibrary:options.library, CharliflixHistory:options.history, CharliflixStats:options.stats, CharliflixStatsUI:options.statsUI, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, init = {}) => {
       requests.push({ url, ...init });
@@ -155,6 +155,8 @@ async function player(channels = [channel()], stored = {}, options = {}) {
     setPip: enabled => context.window.charliflixSetPictureInPicture(enabled),
     preferenceChanged: () => context.window.charliflixPictureInPicturePreferenceChanged(),
     searchPlacementChanged: () => context.window.charliflixSearchPlacementChanged(),
+    archiveSettingsChanged: () => context.window.charliflixArchiveControlsChanged(),
+    channelLabels: id => created.filter(node=>node.dataset.channelNow===id),
     programmes: values => guideOptions.onCurrentProgrammes(values),
     get current() { return Hls.instances.at(-1); },
     get attempts() { return Hls.instances; },
@@ -1513,4 +1515,85 @@ test('Android Back and Escape close viewing stats before the underlying Settings
   const p=await player([channel()],{}, {settings,statsUI});
   assert.equal(p.back(),true);assert.equal(closes,1);
   open=true;const event=p.key('Escape');assert.equal(event.defaultPrevented,true);assert.equal(closes,2);
+});
+
+const BLOCK_A='a'.repeat(24),BLOCK_B='b'.repeat(24);
+function selectedBlock(id=BLOCK_A,extra={}) {
+  return archiveDescriptor({mode:'block',blockId:id,nextBlockId:id===BLOCK_A?BLOCK_B:BLOCK_A,startTime:20,trimEnd:3620,endsAt:3700000,programTitle:'Chosen Futurama Block',...extra});
+}
+async function advancedArchivePlayer(options={}) {
+  let enabled=options.enabled!==false,callbacks,opened=false,closes=0;
+  const snapshots=[];
+  const controls={update:snapshot=>snapshots.push(snapshot),isOpen:()=>opened,close(){if(!opened)return false;opened=false;closes++;return true;},destroy(){this.destroyed=true;}};
+  const p=await player([archiveChannel(),channel()],{'channel-room:last-channel':'1054'}, {guide:options.guide,stats:options.stats,history:options.history,
+    settings:{isAdvancedAdultSwimEnabled:()=>enabled,isPictureInPictureEnabled:()=>true,isOpen:()=>false,close(){}},
+    archiveUI:{create:value=>{callbacks=value;return controls;}},fetchImpl:options.fetchImpl||((url)=>{
+      const match=url.match(/\/blocks\/([a-f0-9]{24})\/playback$/);
+      return match?jsonResponse(selectedBlock(match[1])):url.endsWith('/playback')?jsonResponse(archiveDescriptor({mode:'rotation',blockId:BLOCK_A,nextBlockId:BLOCK_B,trimEnd:3620})):undefined;
+    })});
+  return Object.assign(p,{archive:callbacks,snapshots,archiveController:controls,setArchiveEnabled(value){enabled=value;p.archiveSettingsChanged();},openArchive(){opened=true;},getArchiveCloses:()=>closes});
+}
+
+test('advanced archive selection is gated and a slow selected recording starts at its exact published beginning',async()=>{
+  const p=await advancedArchivePlayer({enabled:false}),video=p.get('video');
+  p.archive.onSelectBlock(BLOCK_A);assert.equal(p.requests.filter(row=>row.url.endsWith('/playback')).length,0);
+  p.setArchiveEnabled(true);p.archive.onSelectBlock('../arbitrary');assert.equal(p.requests.filter(row=>row.url.endsWith('/playback')).length,0);
+  p.archive.onSelectBlock(BLOCK_A);await p.flush();p.elapse(5000);video.duration=4000;video.readyState=1;video.emit('loadedmetadata');
+  assert.equal(video.currentTime,20,'loading time never skips the beginning of a chosen block');
+  assert.equal(p.requests.at(-1).url,`/api/channels/1054/blocks/${BLOCK_A}/playback`);
+  assert.equal(p.snapshots.at(-1).mode,'block');assert.equal(p.snapshots.at(-1).duration,3600);
+  p.playing();p.setArchiveEnabled(false);assert.equal(video.paused,false,'hiding optional controls never interrupts playback');
+  assert.equal(p.snapshots.at(-1).enabled,false);assert.equal(p.snapshots.at(-1).mode,'block');
+});
+
+test('full archive scrubbing spans the trimmed recording, preserves pause and never rejoins the clock automatically',async()=>{
+  const p=await advancedArchivePlayer(),video=p.get('video');p.archive.onSelectBlock(BLOCK_A);await p.flush();video.duration=4000;video.readyState=1;video.emit('loadedmetadata');p.playing();video.pause();
+  const plays=video.playCalls,count=p.requests.length;
+  p.archive.onSeek(1800);assert.equal(video.currentTime,1820);assert.equal(video.paused,true);assert.equal(video.playCalls,plays);
+  p.archive.onSeek(-100);assert.equal(video.currentTime,20);
+  p.archive.onSeek(90000);assert.equal(video.currentTime,3619.95);
+  p.archive.onSeek(900);p.elapse(120000);assert.equal(p.requests.length,count,'rotation deadlines cannot replace a chosen recording');
+  p.click('play-toggle');await p.flush();assert.equal(p.requests.length,count,'resuming after the former deadline keeps the selected block');
+  assert.equal(video.currentTime,920);assert.equal(video.paused,false);
+});
+
+test('scrubbing the current rotation detaches the loaded block without reloading and Return rejoins a fresh scheduled position',async()=>{
+  let rotations=0;
+  const p=await advancedArchivePlayer({fetchImpl:url=>url.endsWith('/playback')?jsonResponse(archiveDescriptor({mode:'rotation',blockId:BLOCK_A,nextBlockId:BLOCK_B,startTime:rotations++?333:120,trimEnd:3620})):undefined}),video=p.get('video');
+  p.click('start-watching');await p.flush();video.duration=4000;video.readyState=1;video.emit('loadedmetadata');p.playing();video.pause();
+  const source=video.src,requests=p.requests.length;
+  p.archive.onSeek(1800);assert.equal(video.currentTime,1820);assert.equal(video.src,source);assert.equal(p.requests.length,requests);assert.equal(video.paused,true);
+  assert.equal(p.snapshots.at(-1).mode,'block');p.archive.onReturn();await p.flush();video.emit('loadedmetadata');
+  assert.equal(p.snapshots.at(-1).mode,'rotation');assert.equal(video.currentTime,333);assert.equal(rotations,2);
+});
+
+test('next, block end and retry retain explicit block identities while guide tuning restores rotation',async()=>{
+  const p=await advancedArchivePlayer({guide:true}),video=p.get('video');
+  p.archive.onSelectBlock(BLOCK_A);await p.flush();p.click('retry');await p.flush();assert.equal(p.requests.at(-1).url,`/api/channels/1054/blocks/${BLOCK_A}/playback`);
+  p.archive.onNext();await p.flush();assert.equal(p.requests.at(-1).url,`/api/channels/1054/blocks/${BLOCK_B}/playback`);
+  video.duration=4000;video.readyState=1;video.emit('loadedmetadata');p.playing();video.currentTime=3620;video.emit('timeupdate');await p.flush();
+  assert.equal(p.requests.at(-1).url,`/api/channels/1054/blocks/${BLOCK_A}/playback`);
+  p.guideTune('1054');await p.flush();assert.equal(p.requests.at(-1).url,'/api/channels/1054/playback');assert.equal(p.snapshots.at(-1).mode,'rotation');
+});
+
+test('stale block responses cannot replace a newly chosen channel and mismatched block descriptors fail safely',async()=>{
+  let resolve;const pending=new Promise(complete=>resolve=complete);
+  const p=await advancedArchivePlayer({fetchImpl:url=>url.includes('/blocks/')?pending:undefined});p.archive.onSelectBlock(BLOCK_A);p.selectChannel('339');
+  resolve(jsonResponse(selectedBlock()));await p.flush();assert.equal(p.get('video').src,'');assert.equal(p.snapshots.at(-1).visible,false);
+  const q=await advancedArchivePlayer({fetchImpl:url=>url.includes('/blocks/')?jsonResponse(selectedBlock(BLOCK_B)):undefined});q.archive.onSelectBlock(BLOCK_A);await q.flush();
+  assert.equal(q.get('error-overlay').hidden,false);assert.equal(q.get('video').src,'');assert.equal(q.get('archive-error-browse').hidden,false);
+  q.setArchiveEnabled(false);assert.equal(q.get('archive-error-browse').hidden,true,'archive error actions honor the same opt-in');
+});
+
+test('selected archive blocks label channel and viewing stats accurately without claiming episode history',async()=>{
+  const {createStore,createTracker}=require('../public/viewing-stats.js');let wall=100000;const records=[];
+  const store=createStore({now:()=>wall}),tracker=createTracker({store,now:()=>wall});
+  const p=await advancedArchivePlayer({guide:true,stats:{store,tracker},history:{flush(){},recordCoverage:(...args)=>records.push(args)}}),video=p.get('video');
+  p.programmes({'1054':{channelId:'1054',title:'Different scheduled block',start:99000,end:200000}});
+  p.archive.onSelectBlock(BLOCK_A);await p.flush();video.duration=4000;video.readyState=1;video.emit('loadedmetadata');p.playing();video.emit('timeupdate');
+  for(let i=1;i<=2;i++){wall+=1000;p.elapse(1000);video.currentTime=20+i;video.emit('timeupdate');}
+  assert.equal(store.getSnapshot().shows[0].title,'Chosen Futurama Block');assert.equal(store.getSnapshot().shows[0].watchMs,2000);assert.equal(records.length,0);
+  p.programmes({'1054':{channelId:'1054',title:'Another scheduled block',start:99000,end:200000}});
+  assert.ok(p.channelLabels('1054').every(label=>label.textContent==='Chosen Futurama Block'));
+  p.openArchive();assert.equal(p.back(),true);assert.equal(p.getArchiveCloses(),1);p.openArchive();p.setPip(true);assert.equal(p.getArchiveCloses(),2);
 });

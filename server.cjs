@@ -23,6 +23,7 @@ const STATIC_FILES = new Map([
   ['/stats-ui.js', ['public/stats-ui.js', 'text/javascript; charset=utf-8']],
   ['/watch-history.js', ['public/watch-history.js', 'text/javascript; charset=utf-8']],
   ['/settings-ui.js', ['public/settings-ui.js', 'text/javascript; charset=utf-8']],
+  ['/archive-ui.js', ['public/archive-ui.js', 'text/javascript; charset=utf-8']],
   ['/scroll-text.js', ['public/scroll-text.js', 'text/javascript; charset=utf-8']],
   ['/guide-model.js', ['public/guide-model.js', 'text/javascript; charset=utf-8']],
   ['/guide-ui.js', ['public/guide-ui.js', 'text/javascript; charset=utf-8']],
@@ -72,7 +73,7 @@ function createServer(options = {}) {
       if (origin && origin !== authority.origin) throw new ProviderError('Requests from another website are blocked.', 'INVALID_ORIGIN', 403);
       const url = new URL(request.url, authority.origin);
       if (url.origin !== authority.origin || url.username || url.password || url.hash) throw new ProviderError('Invalid request address.', 'INVALID_REQUEST', 400);
-      if (url.search && !['/api/catalog/channels', '/api/catalog/resolve', '/api/guide'].includes(url.pathname)) throw new ProviderError('Unexpected request parameters.', 'INVALID_REQUEST', 400);
+      if (url.search && !['/api/catalog/channels', '/api/catalog/resolve', '/api/guide', '/api/channels/1054/blocks'].includes(url.pathname)) throw new ProviderError('Unexpected request parameters.', 'INVALID_REQUEST', 400);
       if (url.pathname === '/api/guide' && url.search && !url.searchParams.has('ids')) throw new ProviderError('Unexpected request parameters.', 'INVALID_REQUEST', 400);
       const hostedEntryNavigation = webAccess && ['GET', 'HEAD'].includes(request.method) &&
         request.headers['sec-fetch-mode'] === 'navigate' && request.headers['sec-fetch-dest'] === 'document' &&
@@ -102,6 +103,11 @@ function createServer(options = {}) {
         if (request.method !== 'GET') { response.setHeader('Allow', 'GET'); throw new ProviderError('Loading the channel library requires GET.', 'METHOD_NOT_ALLOWED', 405); }
         const result = url.pathname.endsWith('/resolve') ? getCatalog().resolve(url.searchParams) : await getCatalog().search(url.searchParams);
         return finish(200, JSON.stringify(result));
+      }
+      const blockPlayback = url.pathname.match(/^\/api\/channels\/1054\/blocks\/([a-f0-9]{24})\/playback$/);
+      if (url.pathname === '/api/channels/1054/blocks' || blockPlayback) {
+        if (request.method !== 'GET') { response.setHeader('Allow', 'GET'); throw new ProviderError('Loading archive blocks requires GET.', 'METHOD_NOT_ALLOWED', 405); }
+        return finish(200, JSON.stringify(blockPlayback ? await provider.getArchiveBlockPlayback('1054', blockPlayback[1]) : await provider.listArchiveBlocks('1054', url.searchParams)));
       }
       const filePlayback = url.pathname.match(/^\/api\/channels\/([a-z0-9][a-z0-9-]{0,63})\/playback$/);
       if (filePlayback) return finish(200, JSON.stringify(await provider.getPlayback(filePlayback[1])));

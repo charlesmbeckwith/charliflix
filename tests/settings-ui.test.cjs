@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {create,THEMES,THEME_KEY,PIP_KEY,ADVANCED_KEY,SEARCH_PLACEMENT_KEY,SEARCH_PLACEMENTS}=require('../public/settings-ui.js');
+const {create,THEMES,THEME_KEY,PIP_KEY,ADVANCED_KEY,ADVANCED_ADULT_SWIM_KEY,SEARCH_PLACEMENT_KEY,SEARCH_PLACEMENTS}=require('../public/settings-ui.js');
 
 function fixture(initial={},options={}) {
   const storage=new Map(Object.entries(initial)),nodes=new Map();
@@ -19,7 +19,7 @@ function fixture(initial={},options={}) {
   const document={getElementById:get,documentElement:{dataset:{}},querySelectorAll:()=>choices,activeElement:get('open-settings')};
   let entries=options.entries||[],listener,clears=0;
   const history={getEntries:()=>entries,subscribe:callback=>{listener=callback;return()=>{listener=null;};},clear(){clears++;if(options.clearFails)return{ok:false};entries=[];listener?.();return{ok:true};}};
-  const settings=create({document,android:options.android!==false,onPictureInPictureChange:options.onPictureInPictureChange,onAdvancedChange:options.onAdvancedChange,onSearchPlacementChange:options.onSearchPlacementChange,history,storage:{getItem:key=>{if(options.storageReadFails)throw new Error('Storage unavailable');return storage.get(key)??null;},setItem:(key,value)=>{if(options.storageFails)throw new Error('Storage full');storage.set(key,value);}}});
+  const settings=create({document,android:options.android!==false,onPictureInPictureChange:options.onPictureInPictureChange,onAdvancedChange:options.onAdvancedChange,onAdvancedAdultSwimChange:options.onAdvancedAdultSwimChange,onSearchPlacementChange:options.onSearchPlacementChange,history,storage:{getItem:key=>{if(options.storageReadFails)throw new Error('Storage unavailable');return storage.get(key)??null;},setItem:(key,value)=>{if(options.storageFails)throw new Error('Storage full');storage.set(key,value);}}});
   return{get,choices,document,storage,settings,get clears(){return clears;},setEntries(value){entries=value;listener?.();},click:id=>get(id).emit('click')};
 }
 
@@ -183,4 +183,30 @@ test('Search Channels handles unavailable storage and reports a temporary select
   assert.equal(p.storage.get(SEARCH_PLACEMENT_KEY),'lineup');
   assert.match(p.get('settings-status').textContent,/Couldn’t save.*until the app closes/);
   assert.equal(fixture(Object.fromEntries(p.storage)).settings.getSearchPlacement(),'lineup');
+});
+
+test('Advanced Adult Swim Playback Controls starts off, persists independently and notifies its own callback',()=>{
+  const changes=[];
+  const p=fixture({[ADVANCED_KEY]:'false',[THEME_KEY]:'purple'},{onAdvancedAdultSwimChange:value=>changes.push(value)});
+  assert.equal(p.settings.isAdvancedAdultSwimEnabled(),false);
+  assert.equal(p.get('settings-advanced-adult-swim').checked,false);
+  p.get('settings-advanced-adult-swim').checked=true;p.get('settings-advanced-adult-swim').emit('change');
+  assert.deepEqual(changes,[true]);assert.equal(p.storage.get(ADVANCED_ADULT_SWIM_KEY),'true');
+  assert.equal(p.document.documentElement.dataset.advancedAdultSwim,'true');assert.equal(p.settings.isAdvancedEnabled(),false);
+  const reopened=fixture(Object.fromEntries(p.storage));
+  assert.equal(reopened.settings.isAdvancedAdultSwimEnabled(),true);assert.equal(reopened.settings.getTheme(),'purple');
+  reopened.settings.setAdvancedEnabled(true);assert.equal(reopened.settings.isAdvancedAdultSwimEnabled(),true);
+  reopened.settings.setAdvancedAdultSwimEnabled(false);
+  assert.equal(fixture(Object.fromEntries(reopened.storage)).settings.isAdvancedAdultSwimEnabled(),false);
+  assert.equal(reopened.settings.isAdvancedEnabled(),true);
+});
+
+test('invalid Adult Swim settings stay off and failed persistence keeps only the current temporary selection',()=>{
+  for(const saved of ['yes','TRUE','1','{}'])assert.equal(fixture({[ADVANCED_ADULT_SWIM_KEY]:saved}).settings.isAdvancedAdultSwimEnabled(),false);
+  const unreadable=fixture({[ADVANCED_ADULT_SWIM_KEY]:'true'},{storageReadFails:true});assert.equal(unreadable.settings.isAdvancedAdultSwimEnabled(),false);
+  const changes=[],p=fixture({[ADVANCED_ADULT_SWIM_KEY]:'false'},{storageFails:true,onAdvancedAdultSwimChange:value=>changes.push(value)});
+  p.settings.setAdvancedAdultSwimEnabled(true);
+  assert.equal(p.settings.isAdvancedAdultSwimEnabled(),true);assert.equal(p.get('settings-advanced-adult-swim').checked,true);
+  assert.match(p.get('settings-status').textContent,/Couldn’t save.*until the app closes/);assert.equal(p.storage.get(ADVANCED_ADULT_SWIM_KEY),'false');
+  assert.deepEqual(changes,[true]);assert.equal(fixture(Object.fromEntries(p.storage)).settings.isAdvancedAdultSwimEnabled(),false);
 });
