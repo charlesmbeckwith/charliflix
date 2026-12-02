@@ -46,20 +46,51 @@
 
   function createFeedMemory({storage}={}){
     let feeds=Object.create(null),sample=null,coverage=0;
-    try{const raw=storage?.getItem(SUCCESS_FEEDS_KEY);const data=typeof raw==='string'&&raw.length<=65536?JSON.parse(raw):null;if(data?.version===1&&data.feeds&&typeof data.feeds==='object'&&!Array.isArray(data.feeds))for(const [id,feed]of Object.entries(data.feeds).slice(0,500))if(validId(id)&&validFeed(feed))feeds[id]=feed;}catch{}
-    function reset(){sample=null;coverage=0;}
-    return {reset,get(channelId,available){return available.find(feed=>feed.enabled!==false&&feed.id===feeds[channelId]);},
+    const pending=new Map();
+    function read(){
+      if(typeof storage?.getItem!=='function')throw new Error('Storage unavailable');
+      const result=Object.create(null),raw=storage.getItem(SUCCESS_FEEDS_KEY);
+      let data=null;try{data=typeof raw==='string'&&raw.length<=65536?JSON.parse(raw):null;}catch{}
+      if(data?.version===1&&data.feeds&&typeof data.feeds==='object'&&!Array.isArray(data.feeds))for(const [id,feed]of Object.entries(data.feeds).slice(0,500))if(validId(id)&&validFeed(feed))result[id]=feed;
+      return result;
+    }
+    function merge(saved){
+      for(const [id,feed]of pending)saved[id]=feed;
+      let size=Object.keys(saved).length;
+      // Keep newly qualified changes when the bounded saved map is full.
+      for(const id of Object.keys(saved))if(size>500&&!pending.has(id)){delete saved[id];size--;}
+      return saved;
+    }
+    function refresh(){try{feeds=merge(read());}catch{}}
+    function save(){
+      if(!pending.size)return;
+      try{
+        const next=merge(read());
+        if(typeof storage?.setItem!=='function')throw new Error('Storage unavailable');
+        storage.setItem(SUCCESS_FEEDS_KEY,JSON.stringify({version:1,feeds:next}));
+        feeds=next;pending.clear();
+      }catch{ /* Retain proven choices and retry rather than silently losing them on restart. */ }
+    }
+    refresh();
+    function reset(){sample=null;coverage=0;save();}
+    return {reset,get(channelId,available){refresh();return available.find(feed=>feed.enabled!==false&&feed.id===feeds[channelId]);},
       sample(value){
-        if(!value.playing||value.stalled||!validId(value.channelId)||!validFeed(value.feedId)||!Number.isFinite(value.position)||!Number.isFinite(value.time)){reset();return false;}
-        const previous=sample;sample={...value};
+        if(!value.playing||value.stalled||value.seeking||!validId(value.channelId)||!validFeed(value.feedId)||!Number.isFinite(value.position)||!Number.isFinite(value.time)){reset();return false;}
+        const previous=sample;
+        // Adjacent playing/timeupdate events can report the same frame. Keep
+        // the last advancing baseline without crediting the duplicate's time.
+        if(previous&&previous.channelId===value.channelId&&previous.feedId===value.feedId&&previous.generation===value.generation&&value.time>=previous.time&&value.time-previous.time<=250&&previous.position===value.position)return false;
+        sample={...value};
         if(!previous||previous.channelId!==value.channelId||previous.feedId!==value.feedId||previous.generation!==value.generation){coverage=0;return false;}
         const wall=value.time-previous.time,media=(value.position-previous.position)*1000;
         if(wall<=0||wall>5000||media<=0||media>wall*1.5+500){coverage=0;return false;}
         coverage+=Math.min(wall,media);
-        if(coverage<10000||feeds[value.channelId]===value.feedId)return false;
+        if(coverage<10000)return false;
+        if(feeds[value.channelId]===value.feedId){save();return false;}
         feeds[value.channelId]=value.feedId;
-        const entries=Object.entries(feeds);if(entries.length>500)delete feeds[entries[0][0]];
-        try{storage?.setItem(SUCCESS_FEEDS_KEY,JSON.stringify({version:1,feeds}));}catch{}
+        pending.delete(value.channelId);pending.set(value.channelId,value.feedId);
+        if(pending.size>500)pending.delete(pending.keys().next().value);
+        feeds=merge(feeds);save();
         return true;
       }};
   }
