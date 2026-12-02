@@ -118,7 +118,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 
   const context = {
     document, Hls, console, URL, AbortController,
-    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixPlayerControls:options.controls, CharliflixLibrary:options.library, CharliflixHistory:options.history, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
+    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixPlayerControls:options.controls, CharliflixLibrary:options.library, CharliflixHistory:options.history, CharliflixStats:options.stats, CharliflixStatsUI:options.statsUI, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, init = {}) => {
       requests.push({ url, ...init });
@@ -308,6 +308,132 @@ test('fullscreen rejection restores controls and reports failure without rejecti
     assert.equal(p.get('fullscreen').attributes['aria-label'],'Enter fullscreen');
     assert.equal(p.get('playback-note').textContent,'Fullscreen needs an active browser window');
   }
+});
+
+async function nativeFullscreenPlayer(channels=[channel()]) {
+  const p=await player(channels),video=p.get('video');
+  p.document.fullscreenEnabled=false;
+  video.webkitPresentationMode='inline';
+  video.webkitEnterFullscreen=()=>{video.webkitPresentationMode='fullscreen';video.emit('webkitbeginfullscreen');};
+  video.webkitExitFullscreen=()=>{video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');};
+  return p;
+}
+
+test('native fullscreen exit resumes the same playing source for either system pause event order exactly once',async()=>{
+  for(const pauseFirst of [true,false]){
+    const p=await nativeFullscreenPlayer(),video=p.get('video');
+    p.click('start-watching');p.playing();video.currentTime=42;
+    const engine=p.current,source=engine.url,requests=p.requests.length;
+    await p.click('fullscreen');
+    video.webkitPresentationMode='inline';
+    if(pauseFirst)video.pause();
+    video.emit('webkitendfullscreen');
+    if(!pauseFirst)video.pause();
+    video.emit('webkitpresentationmodechanged');video.emit('webkitendfullscreen');
+    p.elapse(0);await p.flush();
+    assert.equal(video.paused,false);assert.equal(video.playCalls,1);assert.equal(video.currentTime,42);
+    assert.equal(p.current,engine);assert.equal(engine.url,source);assert.equal(engine.destroyed,undefined);assert.equal(p.requests.length,requests);
+    video.emit('webkitpresentationmodechanged');p.elapse(1501);
+    assert.equal(video.playCalls,1,'duplicate exit notifications and window expiry never issue another play');
+  }
+});
+
+test('an explicit native fullscreen exit can pause before WebKit changes its presentation flag',async()=>{
+  const p=await nativeFullscreenPlayer(),video=p.get('video');
+  p.click('start-watching');p.playing();await p.click('fullscreen');
+  video.webkitExitFullscreen=()=>{video.pause();video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');};
+  await p.click('fullscreen');p.elapse(0);await p.flush();
+  assert.equal(video.paused,false);assert.equal(video.playCalls,1);assert.equal(p.attempts.length,1);
+});
+
+test('confirmed inline playback retires fullscreen recovery before a later native pause',async()=>{
+  for(const signal of ['timeupdate','playing']){
+    const p=await nativeFullscreenPlayer(),video=p.get('video');
+    p.click('start-watching');p.playing();video.currentTime=20;await p.click('fullscreen');
+    video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');
+    p.elapse(1000);
+    if(signal==='timeupdate'){video.currentTime=21;video.emit('timeupdate');}else p.playing();
+    video.pause();p.elapse(0);await p.flush();
+    assert.equal(video.paused,true,signal);assert.equal(video.playCalls,undefined,signal);
+    assert.equal(p.body.dataset.playback,'paused');assert.equal(p.attempts.length,1);
+  }
+});
+
+test('a nonadvancing inline timeupdate does not cancel recovery from the fullscreen transition pause',async()=>{
+  const p=await nativeFullscreenPlayer(),video=p.get('video');
+  p.click('start-watching');p.playing();video.currentTime=20;await p.click('fullscreen');
+  video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');video.emit('timeupdate');video.pause();
+  p.elapse(0);await p.flush();assert.equal(video.paused,false);assert.equal(video.playCalls,1);
+});
+
+test('fullscreen preserves an existing pause and a deliberate native or app pause without autoplay',async()=>{
+  for(const pauseWhen of ['before-entry','native-fullscreen','app-fullscreen','after-exit']){
+    const p=await nativeFullscreenPlayer(),video=p.get('video');
+    p.click('start-watching');p.playing();
+    if(pauseWhen==='before-entry')p.click('play-toggle');
+    await p.click('fullscreen');
+    if(pauseWhen==='native-fullscreen')video.pause();
+    if(pauseWhen==='app-fullscreen')p.click('play-toggle');
+    if(video.paused)video.emit('playing');
+    video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');
+    if(pauseWhen==='after-exit')p.click('play-toggle');
+    p.elapse(1501);await p.flush();
+    assert.equal(video.paused,true,pauseWhen);assert.equal(video.playCalls,undefined,pauseWhen);assert.equal(p.attempts.length,1);
+  }
+});
+
+test('stage fullscreen restores playback on system exit and tracks playback begun after entry',async()=>{
+  const p=await player(),stage=p.get('.stage'),video=p.get('video');
+  stage.requestFullscreen=async()=>{p.document.fullscreenElement=stage;p.emitDocument('fullscreenchange');};
+  p.click('start-watching');await p.click('fullscreen');p.playing();
+  p.document.fullscreenElement=null;video.pause();p.emitDocument('fullscreenchange');
+  p.elapse(0);await p.flush();
+  assert.equal(video.paused,false);assert.equal(video.playCalls,1);assert.equal(p.attempts.length,1);
+});
+
+test('a rejected fullscreen resume stays paused with manual recovery and never fails over or retries',async()=>{
+  for(const name of ['NotAllowedError','AbortError']){
+    const p=await nativeFullscreenPlayer(),video=p.get('video');
+    p.click('start-watching');p.playing();await p.click('fullscreen');
+    video.play=()=>{video.playCalls=(video.playCalls||0)+1;return Promise.reject(Object.assign(new Error('Blocked resume'),{name}));};
+    video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');video.pause();
+    p.elapse(0);await p.flush();
+    assert.equal(video.paused,true);assert.equal(video.playCalls,1);assert.equal(p.body.dataset.playback,'paused');
+    assert.match(p.get('playback-note').textContent,/Press play to continue after fullscreen/);
+    p.elapse(5000);await p.flush();assert.equal(video.playCalls,1);assert.equal(p.attempts.length,1);assert.equal(p.current.destroyed,undefined);
+  }
+});
+
+test('fullscreen exit never autoplays idle, failed, suspended, hidden, PiP or expired playback',async()=>{
+  for(const reason of ['idle','error','suspended','hidden','pip','expired']){
+    const p=await nativeFullscreenPlayer(),video=p.get('video');
+    if(reason!=='idle'){p.click('start-watching');p.playing();}
+    await p.click('fullscreen');
+    video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');
+    if(reason==='error'){video.error={code:3};video.emit('error');}
+    if(reason==='suspended')p.suspend();
+    if(reason==='hidden'){p.document.hidden=true;p.emitDocument('visibilitychange');}
+    if(reason==='pip'){p.document.pictureInPictureElement=video;video.emit('enterpictureinpicture');}
+    if(reason==='expired')p.elapse(1501);
+    video.pause();p.elapse(0);await p.flush();
+    assert.equal(video.paused,true,reason);assert.equal(video.playCalls,undefined,reason);
+  }
+});
+
+test('a channel generation switch cancels scheduled fullscreen playback recovery and ignores late rejection',async()=>{
+  const p=await nativeFullscreenPlayer([channel(),channel('310')]),video=p.get('video');
+  p.click('start-watching');p.playing();await p.click('fullscreen');
+  video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');video.pause();
+  p.selectChannel('310');const next=p.current;p.elapse(0);await p.flush();
+  assert.equal(video.playCalls,undefined);assert.equal(p.current,next);assert.equal(next.destroyed,undefined);
+
+  p.playing();await p.click('fullscreen');
+  let reject;video.play=()=>{video.playCalls=(video.playCalls||0)+1;return new Promise((_,no)=>{reject=no;});};
+  video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');video.pause();p.elapse(0);
+  assert.equal(video.playCalls,1);p.chooseFeed('cast');const replacement=p.current;
+  reject(Object.assign(new Error('Old source stopped'),{name:'AbortError'}));await p.flush();
+  assert.equal(p.current,replacement);assert.equal(replacement.url,'/api/channels/310/feeds/cast/playlist.m3u8');
+  assert.equal(replacement.destroyed,undefined);assert.equal(p.body.dataset.playback,'loading');assert.equal(p.attempts.length,3);
 });
 
 test('manual feed preferences remain independent per channel and preserve audio and theater', async () => {
@@ -1222,4 +1348,33 @@ test('international favorites use their actual region in the lineup and current-
   const detail=button.children.find(node=>node.className==='channel-copy').children.find(node=>node.className==='channel-meta');
   assert.equal(detail.textContent,'UK · 2 feeds');
   assert.equal(p.get('lineup-summary').textContent,'1 channel · Your lineup');
+});
+
+
+test('real media events collect viewing time while pauses, seek jumps and missing guide labels remain honest',async()=>{
+  const {createStore,createTracker}=require('../public/viewing-stats.js');
+  let wall=100000;const saved=new Map(),storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
+  const store=createStore({storage,now:()=>wall}),tracker=createTracker({store,now:()=>wall});
+  const p=await player([channel()],{}, {stats:{store,tracker},guide:true}),video=p.get('video');
+  p.programmes({'339':{channelId:'339',title:'Friends',start:99000,end:105000}});
+  p.click('start-watching');p.playing();video.emit('timeupdate');
+  const advance=(milliseconds,position)=>{wall+=milliseconds;p.elapse(milliseconds);video.currentTime=position;video.emit('timeupdate');};
+  advance(1000,1);advance(1000,2);
+  assert.equal(store.getSnapshot().totalWatchMs,2000);assert.equal(store.getSnapshot().shows[0].title,'Friends');
+  p.click('play-toggle');advance(1000,2);assert.equal(store.getSnapshot().totalWatchMs,2000,'pause adds no viewing time');
+  p.click('play-toggle');p.playing();video.emit('timeupdate');advance(1000,3);
+  assert.equal(store.getSnapshot().totalWatchMs,3000);
+  video.seeking=true;video.emit('seeking');advance(1000,100);assert.equal(store.getSnapshot().totalWatchMs,3000,'seek jump adds no time');
+  video.seeking=false;video.emit('seeked');video.emit('timeupdate');advance(1000,101);
+  assert.equal(store.getSnapshot().totalWatchMs,4000);assert.equal(store.getSnapshot().shows[0].watchMs,3000,'out-of-window guide title does not label rewound/shifted content');
+  p.emitWindow('pagehide',{persisted:true});
+  assert.equal(createStore({storage,now:()=>wall}).getSnapshot().totalWatchMs,4000,'page lifecycle flushes actual viewing totals');
+});
+
+test('Android Back and Escape close viewing stats before the underlying Settings or theater',async()=>{
+  let open=true,closes=0;const settings={isOpen:()=>true,isPictureInPictureEnabled:()=>true,close(){closes+=100;}};
+  const statsUI={isOpen:()=>open,close(){if(!open)return false;open=false;closes++;return true;}};
+  const p=await player([channel()],{}, {settings,statsUI});
+  assert.equal(p.back(),true);assert.equal(closes,1);
+  open=true;const event=p.key('Escape');assert.equal(event.defaultPrevented,true);assert.equal(closes,2);
 });

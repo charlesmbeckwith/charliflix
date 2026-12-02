@@ -638,7 +638,62 @@ body.android-app[data-playback=playing] .playback-metadata #go-live,body.android
 
 .app-shell{padding-bottom:8px}
 
-/* Short portrait phones need enough list height to read an entire channel card. */
-@media(max-width:540px) and (min-height:541px) and (orientation:portrait){
-  .workspace,.android-app .workspace{grid-template-rows:minmax(0,1fr) minmax(290px,32%)}
+
+
+/* Kept behind a build-time markup flag while player information is being reconsidered. */
+:root:not([data-player-info=true]) .under-player{display:none!important}
+.under-player,.android-app .under-player{align-items:center}
+.under-player p{align-items:center}
+.lineup-search{padding-bottom:4px}
+.idle-slate #welcome-title{font-size:clamp(21px,3vw,28px);margin:0 0 18px}
+.idle-slate #welcome-detail{margin:14px 0 0;font-size:12px;line-height:1.5}
+.channel-card[data-mainlineup=true],.channel-card[data-mainlineup=true] *,.favorites-remove-dialog{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.favorites-remove-dialog:focus{outline:none}
+.channel-panes:focus-visible{outline:2px solid var(--accent-border);outline-offset:-2px;border-radius:8px}
+@media(orientation:portrait){
+  .channel-panes{display:block;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--accent-border) transparent;scroll-padding-top:30px}
+  .sidebar .channel-pane{display:block;min-height:auto;overflow:visible}
+  .sidebar .channel-pane+.channel-pane{margin-top:12px}
+  .channel-pane-heading{position:sticky;top:0;padding:6px 2px;background:var(--bg);z-index:2}
+  .channel-pane-scroll{height:auto;max-height:none;overflow:visible;flex:none;scrollbar-gutter:auto}
+  .sidebar{border-top:0;padding-top:0}
+  .workspace{row-gap:6px}
 }
+.stats-dialog{width:min(760px,calc(100vw - 28px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--accent-border);border-radius:14px;background:var(--bg);color:var(--text);overflow:hidden}
+.stats-dialog[open]{display:flex;flex-direction:column}
+.stats-dialog::backdrop{background:#03070cba}
+.stats-header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 24px 16px;border-bottom:1px solid var(--line);flex:none}
+.stats-title{margin:0;font-size:25px;font-weight:550;letter-spacing:-.5px}
+.stats-content{padding:20px 24px;overflow:auto;min-height:0;overscroll-behavior:contain}
+.stats-summary,.stats-note,.stats-empty{font-size:12px;line-height:1.65;color:var(--dim)}
+.stats-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:16px 0}
+.stats-metric{padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);min-width:0}
+.stats-metric strong{display:block;font-size:22px;font-weight:600;overflow-wrap:anywhere}
+.stats-metric span{display:block;margin-top:5px;font-size:11px;color:var(--dim)}
+.stats-section{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.stats-section h3{font-size:15px;margin:0 0 12px}
+.stats-ranking,.stats-day-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.stats-ranking li,.stats-day-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.stats-ranking li>:first-child,.stats-day-list li>:first-child{min-width:0}
+.stats-ranking li>:last-child,.stats-day-list li>:last-child{white-space:nowrap;color:var(--accent);flex:none}
+.stats-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.stats-feedback{font-size:12px;color:var(--dim);line-height:1.5}
+@media(max-width:540px){.stats-header{padding:16px}.stats-content{padding:16px}.stats-title{font-size:23px}}
+
+/* A larger volume target while adjusting, without changing the playback layout. */
+#volume{touch-action:none}
+.volume-placeholder{display:inline-block;flex:none;pointer-events:none}
+.volume-inline.volume-liquid{position:fixed!important;z-index:75;box-sizing:border-box;left:var(--volume-pill-from-left);top:var(--volume-pill-from-top);width:var(--volume-pill-from-width);height:var(--volume-pill-from-height);min-width:0!important;min-height:0!important;max-width:calc(100vw - 16px);padding:0;gap:10px!important;border:1px solid transparent;border-radius:30px;background:var(--panel);transition:left .18s ease,top .18s ease,width .18s ease,height .18s ease,padding .18s ease,border-color .18s ease,box-shadow .18s ease;isolation:isolate}
+.volume-inline.volume-adjusting{left:var(--volume-pill-left);top:var(--volume-pill-top);width:var(--volume-pill-width);height:56px;padding:8px 12px;border-color:var(--accent-border);background:color-mix(in srgb,var(--panel) 88%,transparent);box-shadow:0 8px 35px #0007,inset 0 1px 0 #ffffff18;-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3)}
+.volume-inline.volume-pill-returning{pointer-events:none}
+.volume-liquid-active.player-popover{overflow:visible}
+.volume-liquid #mute-toggle{box-sizing:border-box;flex:0 0 36px!important;width:36px!important;height:36px!important;min-width:36px!important;max-width:36px!important;min-height:36px!important;max-height:36px!important;padding:6px}
+.volume-liquid .volume-value{display:inline!important;flex:0 0 32px;min-width:32px;font-size:11px;font-variant-numeric:tabular-nums;text-align:right}
+.volume-inline.volume-liquid #volume{appearance:none;-webkit-appearance:none;flex:1 1 0!important;min-width:0;width:0!important;height:28px!important;min-height:28px!important;margin:0;background:transparent;cursor:ew-resize}
+.volume-liquid #volume::-webkit-slider-runnable-track{height:10px;border-radius:8px;background:linear-gradient(to right,var(--accent) var(--volume-level,75%),#ffffff30 var(--volume-level,75%))}
+.volume-liquid #volume::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:24px;height:24px;margin-top:-7px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0005}
+.volume-liquid #volume::-moz-range-track{height:10px;border-radius:8px;background:linear-gradient(to right,var(--accent) var(--volume-level,75%),#ffffff30 var(--volume-level,75%))}
+.volume-liquid #volume::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0005}
+.volume-liquid #volume:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:14px}
+.volume-liquid[data-volume-input=pointer] #volume:focus{outline:none}
+@media(prefers-reduced-motion:reduce){.volume-inline.volume-liquid{transition:none}}

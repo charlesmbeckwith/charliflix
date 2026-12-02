@@ -200,7 +200,7 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
             assertEquals("Long labels preserve the existing video " + key, before.getDouble(key), after.getDouble(key), 1.0);
         }
         assertTrue("Overflowing labels activate bounded scrolling", evidence.getInt("scrollingLabels") > 0);
-        assertAdaptiveControlsAndIndependentPanes(web);
+        assertAdaptiveControlsAndChannelScrolling(web);
         File directory = context.getExternalFilesDir(null);
         assertNotNull("Layout evidence directory available", directory);
         Files.write(new File(directory, "charliflix-layout-" + orientation + ".json").toPath(), json.getBytes(StandardCharsets.UTF_8));
@@ -232,28 +232,46 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
         assertEquals("Focused channel outline has no outside gap", "true", evaluate(web, "(()=>{const card=document.querySelector('.channel-card');card.focus();return card.matches(':focus-visible')&&parseFloat(getComputedStyle(card).outlineOffset)<=0})()"));
     }
 
-    private void assertAdaptiveControlsAndIndependentPanes(WebView web) throws Exception {
+    private void assertAdaptiveControlsAndChannelScrolling(WebView web) throws Exception {
         assertReadableChannelPanes(web, 84);
         assertEquals("Seek actions stay visible on one bounded controls row", "true", evaluate(web,
                 "(()=>{const row=document.querySelector('.player-controls'),r=row.getBoundingClientRect(),left=document.querySelector('.controls-left').getBoundingClientRect(),right=document.querySelector('.controls-right').getBoundingClientRect(),ids=['play-toggle','seek-back','seek-forward','fullscreen'];return left.right<=right.left+1&&ids.every(id=>{const e=document.getElementById(id),b=e.getBoundingClientRect();return e.getClientRects().length>0&&b.width>=32&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1})})()"));
         assertEquals("LIVE and quality stay above the video", "true", evaluate(web, "!!document.querySelector('.now-heading #go-live')&&!!document.querySelector('.now-heading #quality-label')"));
         assertEquals("Search Channels has one shared fixed header above both sections", "true", evaluate(web,
                 "(()=>{const button=document.getElementById('search-channels'),r=button.getBoundingClientRect(),panes=document.querySelector('.channel-panes').getBoundingClientRect(),headers=[...document.querySelectorAll('.channel-pane-heading')].map(header=>header.getBoundingClientRect());return button.parentElement.id==='lineup-search'&&!button.closest('.channel-pane')&&r.width>0&&Math.abs(r.left-panes.left)<=2&&Math.abs(r.right-panes.right)<=2&&headers.every(header=>r.bottom<=header.top+1)})()"));
-        assertEquals("Each channel pane scrolls without moving its neighbor or the video", "true", evaluate(web,
-                "(()=>{const panes=[document.getElementById('favorite-channels'),document.getElementById('network-channels')],screen=document.getElementById('screen'),baseline=screen.getBoundingClientRect(),search=document.getElementById('search-channels'),searchBefore=search.getBoundingClientRect(),scrollYBefore=scrollY;for(const pane of panes){const other=panes.find(p=>p!==pane),own=pane.scrollTop,neighbor=other.scrollTop,heading=pane.parentElement.querySelector('.channel-pane-heading'),h=heading.getBoundingClientRect(),css=getComputedStyle(pane);if(!['auto','scroll'].includes(css.overflowY)||pane.clientHeight<=0)return false;pane.scrollTop=pane.scrollHeight;const after=screen.getBoundingClientRect(),searchAfter=search.getBoundingClientRect();if(other.scrollTop!==neighbor||scrollY!==scrollYBefore||Math.abs(heading.getBoundingClientRect().top-h.top)>1||Math.abs(after.x-baseline.x)>1||Math.abs(after.y-baseline.y)>1||Math.abs(searchAfter.x-searchBefore.x)>1||Math.abs(searchAfter.y-searchBefore.y)>1)return false;pane.scrollTop=own;}return true})()"));
+        if ("true".equals(evaluate(web, "innerHeight>innerWidth"))) {
+            assertEquals("Portrait scrolls all Favorites then Networks in one surface with sticky section headings", "true", evaluate(web,
+                    "(()=>{const common=document.querySelector('.channel-panes'),favorite=document.getElementById('favorite-channels'),network=document.getElementById('network-channels'),headers=[favorite,network].map(pane=>pane.parentElement.querySelector('.channel-pane-heading')),screen=document.getElementById('screen'),search=document.getElementById('search-channels'),s=screen.getBoundingClientRect(),q=search.getBoundingClientRect(),y=scrollY,original=common.scrollTop;let ok=['auto','scroll'].includes(getComputedStyle(common).overflowY)&&common.scrollHeight>common.clientHeight&&[favorite,network].every(pane=>getComputedStyle(pane).overflowY==='visible')&&headers.every(header=>getComputedStyle(header).position==='sticky');common.scrollTop=0;const bounds=common.getBoundingClientRect();ok=ok&&favorite.parentElement.getBoundingClientRect().bottom<=network.parentElement.getBoundingClientRect().top+1;common.scrollTop=40;ok=ok&&Math.abs(headers[0].getBoundingClientRect().top-bounds.top)<=1;const networkStart=common.scrollTop+headers[1].getBoundingClientRect().top-bounds.top;common.scrollTop=networkStart;const first=network.querySelector('.channel-card').getBoundingClientRect();ok=ok&&first.top>=headers[1].getBoundingClientRect().bottom-1&&first.bottom<=bounds.bottom+1;common.scrollTop=networkStart+20;ok=ok&&Math.abs(headers[1].getBoundingClientRect().top-bounds.top)<=1;const after=screen.getBoundingClientRect(),next=search.getBoundingClientRect();ok=ok&&scrollY===y&&['x','y','width','height'].every(key=>Math.abs(s[key]-after[key])<=1)&&Math.abs(next.x-q.x)<=1&&Math.abs(next.y-q.y)<=1;common.scrollTop=original;return ok})()"));
+        } else {
+            assertEquals("Landscape channel panes scroll independently without moving the video or Search", "true", evaluate(web,
+                    "(()=>{const panes=[document.getElementById('favorite-channels'),document.getElementById('network-channels')],screen=document.getElementById('screen'),baseline=screen.getBoundingClientRect(),search=document.getElementById('search-channels'),searchBefore=search.getBoundingClientRect(),scrollYBefore=scrollY;for(const pane of panes){const other=panes.find(p=>p!==pane),own=pane.scrollTop,neighbor=other.scrollTop,heading=pane.parentElement.querySelector('.channel-pane-heading'),h=heading.getBoundingClientRect(),css=getComputedStyle(pane);if(!['auto','scroll'].includes(css.overflowY)||pane.clientHeight<=0)return false;pane.scrollTop=pane.scrollHeight;const after=screen.getBoundingClientRect(),searchAfter=search.getBoundingClientRect();if(other.scrollTop!==neighbor||scrollY!==scrollYBefore||Math.abs(heading.getBoundingClientRect().top-h.top)>1||Math.abs(after.x-baseline.x)>1||Math.abs(after.y-baseline.y)>1||Math.abs(searchAfter.x-searchBefore.x)>1||Math.abs(searchAfter.y-searchBefore.y)>1)return false;pane.scrollTop=own;}return true})()"));
+        }
         boolean compact = "false".equals(evaluate(web, "document.getElementById('volume-open').hidden"));
         if (compact) {
             evaluate(web, "document.getElementById('volume-open').click();true");
             awaitJavascript(web, "document.getElementById('volume-popover').open", "true");
             assertEquals("Compact volume opens the usable full slider", "true", evaluate(web, "document.querySelector('#volume-popover #volume').getBoundingClientRect().width>=40"));
+            assertVolumePillInteraction(web);
             evaluate(web, "document.querySelector('#volume-popover [data-close-player-popup]').click();true");
         } else {
             assertEquals("When space permits the full volume slider remains inline", "true", evaluate(web, "document.querySelector('.player-controls #volume').getBoundingClientRect().width>=40"));
+            assertVolumePillInteraction(web);
         }
     }
 
+    private void assertVolumePillInteraction(WebView web) throws Exception {
+        // Synthetic DOM pointer events exercise the shipped WebView handlers;
+        // this does not claim trusted touchscreen dragging or volume listening.
+        evaluate(web, "window.charliflixVolumeSmoke={value:document.getElementById('video').volume,range:document.getElementById('volume').value,screen:document.getElementById('screen').getBoundingClientRect().toJSON(),row:document.querySelector('.player-controls').getBoundingClientRect().toJSON()};(()=>{const range=document.getElementById('volume'),r=range.getBoundingClientRect();range.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,isPrimary:true,button:0,pointerId:77,pointerType:'touch',clientX:r.left+r.width/2,clientY:r.top+r.height/2}))})();true");
+        awaitJavascript(web, "window.CharliflixPlayerControls.isVolumeAdjusting()&&(()=>{const r=document.getElementById('volume-inline').getBoundingClientRect();return Math.abs(r.width-Math.min(420,innerWidth-16))<=1&&Math.abs(r.height-56)<=1&&r.left>=7&&r.right<=innerWidth-7})()", "true");
+        assertEquals("Expanding the volume target does not jump volume or move the video and toolbar", "true", evaluate(web, "(()=>{const saved=window.charliflixVolumeSmoke,screen=document.getElementById('screen').getBoundingClientRect(),row=document.querySelector('.player-controls').getBoundingClientRect();return document.getElementById('video').volume===saved.value&&document.getElementById('volume').value===saved.range&&['x','y','width','height'].every(key=>Math.abs(screen[key]-saved.screen[key])<=1&&Math.abs(row[key]-saved.row[key])<=1)})()"));
+        evaluate(web, "document.getElementById('volume').dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,cancelable:true,isPrimary:true,pointerId:77,pointerType:'touch'}));true");
+        awaitJavascript(web, "!window.CharliflixPlayerControls.isVolumeAdjusting()&&!document.getElementById('volume-inline').classList.contains('volume-liquid')&&!document.querySelector('.volume-placeholder')", "true");
+        assertEquals("Cancelling volume adjustment restores the original controls and volume", "true", evaluate(web, "(()=>{const saved=window.charliflixVolumeSmoke,screen=document.getElementById('screen').getBoundingClientRect(),row=document.querySelector('.player-controls').getBoundingClientRect();return document.getElementById('video').volume===saved.value&&document.getElementById('volume').value===saved.range&&['x','y','width','height'].every(key=>Math.abs(screen[key]-saved.screen[key])<=1&&Math.abs(row[key]-saved.row[key])<=1)})()"));
+    }
+
     private void assertReadableChannelPanes(WebView web, int minimumHeight) throws Exception {
-        String encoded = evaluate(web, "JSON.stringify(['favorite-channels','network-channels'].map(id=>{const pane=document.getElementById(id),cards=[...pane.querySelectorAll('.channel-card')];return {id,height:pane.clientHeight,cardCount:cards.length,tallestCard:Math.max(0,...cards.map(card=>card.getBoundingClientRect().height))}}))");
+        String encoded = evaluate(web, "JSON.stringify(['favorite-channels','network-channels'].map(id=>{const pane=document.getElementById(id),cards=[...pane.querySelectorAll('.channel-card')],portrait=innerHeight>innerWidth,common=document.querySelector('.channel-panes'),heading=pane.parentElement.querySelector('.channel-pane-heading');return {id,scrollSurface:portrait?'shared':'independent',height:portrait?common.clientHeight-heading.getBoundingClientRect().height:pane.clientHeight,cardCount:cards.length,tallestCard:Math.max(0,...cards.map(card=>card.getBoundingClientRect().height))}}))");
         JSONArray panes = new JSONArray(new JSONArray("[" + encoded + "]").getString(0));
         for (int index = 0; index < panes.length(); index++) {
             JSONObject pane = panes.getJSONObject(index);
@@ -445,7 +463,10 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
             assertEquals("Adding a search result never tunes or schedules it", "true", evaluate(web, "document.getElementById('now-title').textContent===window.charliflixLibrarySmoke.title&&localStorage.getItem('charliflix:scheduled-tunes')===window.charliflixLibrarySmoke.queue&&document.getElementById('video').paused&&!document.getElementById('video').getAttribute('src')"));
             evaluate(web, "document.querySelector('#favorite-channels .channel-card[data-id=\"51\"]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,button:0,clientX:20,clientY:20}));true");
             awaitJavascript(web, "document.getElementById('favorite-remove-dialog').open", "true");
+            assertEquals("Touch removal confirmation has no preselected action or native text selection", "true", evaluate(web, "document.activeElement===document.getElementById('favorite-remove-dialog')&&getComputedStyle(document.querySelector('#favorite-channels .channel-name')).userSelect==='none'&&getSelection().rangeCount===0"));
             assertEquals("Long press asks before removing the favorite", "1", evaluate(web, "document.querySelectorAll('#favorite-channels .channel-card[data-id=\"51\"]').length"));
+            evaluate(web, "document.querySelector('#favorite-remove-dialog .secondary-button').click();document.querySelector('#favorite-channels .channel-card[data-id=\"51\"]').dispatchEvent(new KeyboardEvent('keydown',{key:'i',bubbles:true,cancelable:true}));true");
+            assertEquals("Keyboard removal confirmation focuses Cancel", "true", evaluate(web, "document.getElementById('favorite-remove-dialog').open&&document.activeElement===document.querySelector('#favorite-remove-dialog .secondary-button')"));
             evaluate(web, "document.querySelector('#favorite-remove-dialog .primary-button').click();true");
             awaitJavascript(web, "document.querySelectorAll('#favorite-channels .channel-card').length", "0");
             evaluate(web, "document.getElementById('search-channels').click();true");
@@ -532,6 +553,69 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
                 }
             });
         });
+    }
+
+    public void testViewingStatsRealModuleUiAndActivityRecreation() throws Exception {
+        Instrumentation instrumentation = getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        java.util.regex.Matcher sizes = java.util.regex.Pattern.compile("(?:Physical|Override) size: (\\d+x\\d+)").matcher(shell("wm size"));
+        String originalSize = null;
+        while (sizes.find()) originalSize = sizes.group(1);
+        assertNotNull("Original display geometry available for the optional info fixture", originalSize);
+        Intent launch = new Intent().setClassName(context.getPackageName(), MainActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity activity = instrumentation.startActivitySync(launch);
+        WebView web = awaitPlayer(activity);
+        awaitJavascript(web, "!!window.CharliflixStats?.store&&!!window.CharliflixStatsUI", "true");
+        evaluate(web, "window.CharliflixStats.tracker.reset();window.CharliflixHistory.flush();true");
+        JSONObject saved = new JSONObject(new JSONArray("[" + evaluate(web, "JSON.stringify({stats:localStorage.getItem('charliflix:viewing-stats:v1'),history:localStorage.getItem('charliflix:watch-history:v1')})") + "]").getString(0));
+        try {
+            assertEquals("Idle copy presents the title, Watch action and invitation in order", "true", evaluate(web,
+                    "document.getElementById('welcome-title').textContent==='Your next watch'&&[...document.getElementById('idle-slate').children].map(node=>node.id).join(',')==='welcome-title,start-watching,welcome-detail'&&document.getElementById('welcome-detail').textContent.endsWith('is just a click away.')"));
+            assertEquals("The retained player info strip is disabled by default", "true", evaluate(web, "document.documentElement.dataset.playerInfo==='false'&&getComputedStyle(document.querySelector('.under-player')).display==='none'"));
+            // The short handheld layout intentionally hides this optional
+            // strip independently of its feature flag. Verify enabled markup
+            // in a supported larger viewport, then restore the phone fixture.
+            shell("wm size 1440x1080");
+            awaitJavascript(web, "innerWidth>780", "true");
+            evaluate(web, "document.documentElement.dataset.playerInfo='true';true");
+            awaitStablePlayerLayout(web);
+            assertEquals("The optional player info strip still renders with centered alignment", "true", evaluate(web, "getComputedStyle(document.querySelector('.under-player')).display!=='none'&&getComputedStyle(document.querySelector('.under-player')).alignItems==='center'"));
+            evaluate(web, "document.documentElement.dataset.playerInfo='false';window.CharliflixStats.store.clear();window.CharliflixStats.tracker.reset();true");
+            shell("wm size " + originalSize);
+            awaitStablePlayerLayout(web);
+            // Exercise the actual statistics module with controlled advancing
+            // samples. These four seconds are fixture data, not real playback.
+            // All timestamps stay inside the store's five-second clock bound.
+            assertEquals("The real tracker counts advancing channel/show time and flushes it", "true", evaluate(web,
+                    "(()=>{const stats=window.CharliflixStats,base=Date.now()+50,sample=(id,name,title,position,time,generation)=>stats.tracker.sample({channelId:id,channelName:name,programme:{title},position,time:base+time,generation,playing:true,stalled:false,seeking:false});for(let step=0;step<=3;step++)sample('339','Smoke Channel A','Smoke Show A',step,step*1000,'android-a');sample('310','Smoke Channel B','Smoke Show B',0,3000,'android-b');sample('310','Smoke Channel B','Smoke Show B',1,4000,'android-b');const flushed=stats.tracker.flush(),saved=stats.store.getSnapshot();return flushed.ok&&saved.totalWatchMs===4000&&saved.channels[0].id==='339'&&saved.channels[0].watchMs===3000&&saved.channels[1].id==='310'&&saved.channels[1].watchMs===1000&&saved.shows[0].title==='Smoke Show A'&&saved.shows[0].watchMs===3000})()"));
+            evaluate(web, "document.getElementById('open-settings').click();document.getElementById('settings-see-stats').click();true");
+            awaitJavascript(web, "document.getElementById('viewing-stats-dialog').open", "true");
+            assertStatsFixtureUi(web);
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            awaitJavascript(web, "document.getElementById('viewing-stats-dialog').open", "false");
+            assertEquals("Android Back closes Stats before its underlying Settings dialog", "true", evaluate(web, "document.getElementById('settings-dialog').open"));
+            evaluate(web, "document.getElementById('close-settings').click();true");
+            activity = recreateActivity(activity);
+            web = awaitPlayer(activity);
+            assertEquals("Viewing totals and ranking survive Activity recreation", "true", evaluate(web, "(()=>{const data=window.CharliflixStats.store.getSnapshot();return data.totalWatchMs===4000&&data.channels[0].id==='339'&&data.channels[0].watchMs===3000&&data.shows[0].title==='Smoke Show A'})()"));
+            evaluate(web, "document.getElementById('open-settings').click();document.getElementById('settings-see-stats').click();true");
+            assertStatsFixtureUi(web);
+            assertEquals("The Stats fixture never starts a TV feed", "true", evaluate(web, "document.getElementById('video').paused&&!document.getElementById('video').getAttribute('src')"));
+            JSONArray historyAfter = new JSONArray("[" + evaluate(web, "localStorage.getItem('charliflix:watch-history:v1')") + "]");
+            assertEquals("Stats collection leaves watched-episode history unchanged", saved.isNull("history") ? null : saved.getString("history"), historyAfter.isNull(0) ? null : historyAfter.getString(0));
+        } finally {
+            try {
+                if (activity != null && !activity.isDestroyed()) {
+                    evaluate(web, "document.documentElement.dataset.playerInfo='false';window.CharliflixStats.tracker.reset();window.CharliflixHistory.flush();" + restoreStorageScript(saved, "stats", "charliflix:viewing-stats:v1") + restoreStorageScript(saved, "history", "charliflix:watch-history:v1") + "window.CharliflixStats.store.refresh();window.CharliflixHistory.refresh();true");
+                    finishAndWait(activity);
+                }
+            } finally { shell("wm size " + originalSize); }
+        }
+    }
+
+    private void assertStatsFixtureUi(WebView web) throws Exception {
+        assertEquals("Stats displays the saved total and ranked channel/show durations", "true", evaluate(web,
+                "(()=>{const channelRows=[...document.querySelectorAll('#stats-channels li')].map(row=>row.textContent),showRows=[...document.querySelectorAll('#stats-shows li')].map(row=>row.textContent);return document.getElementById('stats-total').textContent==='4s'&&channelRows.length===2&&channelRows[0].includes('Smoke Channel A')&&channelRows[0].includes('3s')&&channelRows[1].includes('Smoke Channel B')&&channelRows[1].includes('1s')&&showRows.length===2&&showRows[0].includes('Smoke Show A')&&showRows[0].includes('3s')&&showRows[1].includes('Smoke Show B')&&showRows[1].includes('1s')})()"));
     }
 
     public void testEmbeddedBackendAndActivityRecreation() throws Exception {
