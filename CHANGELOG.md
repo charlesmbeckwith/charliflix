@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.20
+
+- Sized the normal stacked portrait video frame at 4:3 instead of stretching it into unused vertical space. The Favorites/Networks scrolling area now receives the remaining height; landscape, Theater, fullscreen and picture-in-picture keep their existing sizing.
+
 ## 0.3.19
 
 - Made portrait Favorites and Networks one sequential scroll surface with sticky section headers, reduced lineup spacing, and kept independent panes in landscape.

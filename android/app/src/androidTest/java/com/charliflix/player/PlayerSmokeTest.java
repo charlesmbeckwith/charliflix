@@ -172,6 +172,7 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
         if ("portrait".equals(orientation)) {
             assertEquals("Phone portrait channel sections stack at the full available list width", "true", evaluate(web,
                     "(()=>{const all=document.querySelector('.channel-panes').getBoundingClientRect(),favorite=document.getElementById('favorite-channels').parentElement.getBoundingClientRect(),network=document.getElementById('network-channels').parentElement.getBoundingClientRect();return innerWidth<=540&&innerHeight>innerWidth&&Math.abs(favorite.x-network.x)<=1&&Math.abs(favorite.width-all.width)<=1&&Math.abs(network.width-all.width)<=1&&favorite.bottom<=network.top+1})()"));
+            assertPortraitFrameAndListAllocation(web);
             assertReadableChannelPanes(web, 0);
         }
         evaluate(web, "window.charliflixLayoutSmoke={baseline:(()=>{const r=document.getElementById('screen').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}})()};for(const card of document.querySelectorAll('.channel-card')){card.querySelector('.channel-name').textContent='A Very Long Channel Name That Must Never Reach Into The Video Panel';card.querySelector('.channel-now').textContent='The Extremely Long Television Show Name And Its Special Anniversary Presentation';let episode=card.querySelector('.channel-episode');if(!episode){episode=document.createElement('span');episode.className='channel-episode';card.querySelector('.channel-copy').appendChild(episode)}episode.hidden=false;episode.textContent='Season 12 Episode 24: A Very Long Episode Name That Needs Its Own Scrolling Text Row'}window.CharliflixScrollText?.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>window.charliflixLayoutSmoke.ready=true));true");
@@ -230,6 +231,16 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
         evaluate(web, "for(let i=0;i<4;i++)window.CharliflixScrollText.refresh();true");
         awaitJavascript(web, "[...document.querySelectorAll('.channel-now .scroll-text-track')].every(track=>track.children.length===2&&track.querySelectorAll('.scroll-text-copy').length===1)", "true");
         assertEquals("Focused channel outline has no outside gap", "true", evaluate(web, "(()=>{const card=document.querySelector('.channel-card');card.focus();return card.matches(':focus-visible')&&parseFloat(getComputedStyle(card).outlineOffset)<=0})()"));
+    }
+
+    private void assertPortraitFrameAndListAllocation(WebView web) throws Exception {
+        String encoded = evaluate(web, "JSON.stringify((()=>{const screen=document.getElementById('screen').getBoundingClientRect(),stage=document.querySelector('.stage').getBoundingClientRect(),controls=document.querySelector('.player-controls').getBoundingClientRect(),sidebar=document.querySelector('.sidebar').getBoundingClientRect(),list=document.querySelector('.channel-panes').getBoundingClientRect(),workspace=document.querySelector('.workspace');return {normal:!document.body.classList.contains('theater-mode')&&!document.fullscreenElement,width:screen.width,height:screen.height,stageBottom:stage.bottom,controlsBottom:controls.bottom,sidebarTop:sidebar.top,listBottom:list.bottom,workspaceBottom:workspace.getBoundingClientRect().bottom,rowGap:parseFloat(getComputedStyle(workspace).rowGap)||0}})())");
+        JSONObject frame = new JSONObject(new JSONArray("[" + encoded + "]").getString(0));
+        assertTrue("The aspect-ratio fixture uses ordinary portrait playback", frame.getBoolean("normal"));
+        assertEquals("Normal portrait uses a 4:3 video frame", frame.getDouble("width") * 3.0 / 4.0, frame.getDouble("height"), 1.0);
+        assertEquals("The stage reserves no unused height beneath its controls", frame.getDouble("controlsBottom"), frame.getDouble("stageBottom"), 1.0);
+        assertEquals("The channel area follows the compact stage without a leftover video gap", frame.getDouble("stageBottom") + frame.getDouble("rowGap"), frame.getDouble("sidebarTop"), 1.0);
+        assertEquals("The shared channel list receives the remaining workspace height", frame.getDouble("workspaceBottom"), frame.getDouble("listBottom"), 1.0);
     }
 
     private void assertAdaptiveControlsAndChannelScrolling(WebView web) throws Exception {

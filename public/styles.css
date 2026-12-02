@@ -659,6 +659,12 @@ body.android-app[data-playback=playing] .playback-metadata #go-live,body.android
   .sidebar{border-top:0;padding-top:0}
   .workspace{row-gap:6px}
 }
+/* Size the stacked portrait player by its width; the lineup gets the remaining height. */
+@media(max-width:780px) and (orientation:portrait){
+  body:not(.theater-mode):not(.picture-in-picture) .workspace{grid-template-rows:max-content minmax(0,1fr)}
+  body:not(.theater-mode):not(.picture-in-picture) .stage:not(:fullscreen){grid-template-rows:auto auto auto auto;align-self:start;overflow:visible}
+  body:not(.theater-mode):not(.picture-in-picture) .stage:not(:fullscreen)>.screen:not(:fullscreen){height:auto;aspect-ratio:4/3}
+}
 .stats-dialog{width:min(760px,calc(100vw - 28px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--accent-border);border-radius:14px;background:var(--bg);color:var(--text);overflow:hidden}
 .stats-dialog[open]{display:flex;flex-direction:column}
 .stats-dialog::backdrop{background:#03070cba}
