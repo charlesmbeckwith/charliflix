@@ -81,7 +81,7 @@
     let opener=null,removalOpener=null,removing=null,closed=false,loading=false,cursor=null,generation=0,searchAbort=null,debounce=null,toastTimer=null;
     const lifecycle=new AbortController();
     const node=(tag,className,content)=>{const value=document.createElement(tag);if(className)value.className=className;if(content!==undefined)value.textContent=content;return value;};
-    const removal=node('dialog','favorites-remove-dialog');removal.id='favorite-remove-dialog';removal.setAttribute('aria-labelledby','favorite-remove-title');
+    const removal=node('dialog','favorites-remove-dialog');removal.id='favorite-remove-dialog';removal.setAttribute('aria-labelledby','favorite-remove-title');removal.setAttribute('tabindex','-1');
     const title=node('h2','', 'Remove from favorites?');title.id='favorite-remove-title';
     const description=node('p'),actions=node('div','remove-actions');
     const keep=node('button','secondary-button','Cancel'),remove=node('button','primary-button','Remove');keep.type=remove.type='button';
@@ -113,9 +113,11 @@
       }
       changed();
     }
-    function closeRemoval(){if(!removal.open)return false;removal.close();removing=null;const focus=removalOpener?.isConnected!==false?removalOpener:get('search-channels');focus?.focus?.();return true;}
-    function confirmRemoval(channel,button){removing=channel;removalOpener=button;description.textContent=`Remove ${channel.name} from your Favorites? Your current video and scheduled switches will continue.`;if(!removal.open)removal.showModal();keep.focus();}
+    function closeRemoval(){if(!removal.open)return false;removal.close();removing=null;const focus=removalOpener?.isConnected!==false?removalOpener:get('search-channels');focus?.focus?.({preventScroll:true});return true;}
+    function confirmRemoval(channel,button,keyboard=false){removing=channel;removalOpener=button;removal.dataset.input=keyboard?'keyboard':'pointer';document.getSelection?.()?.removeAllRanges?.();description.textContent=`Remove ${channel.name} from your Favorites? Your current video and scheduled switches will continue.`;if(!removal.open)removal.showModal();(keyboard?keep:removal).focus({preventScroll:true});}
     keep.addEventListener('click',closeRemoval);
+    removal.addEventListener('contextmenu',event=>event.preventDefault());
+    removal.addEventListener('selectstart',event=>event.preventDefault());
     removal.addEventListener('cancel',event=>{event.preventDefault();event.stopPropagation();closeRemoval();});
     remove.addEventListener('click',()=>{if(!removing)return;const channel=removing;const result=store.remove(channel.id);if(result.ok){toast(`Removed ${channel.name} from Favorites`);closeRemoval();}else toast('Couldn’t save Favorites. Check that app storage is available.');});
     function attachFavoriteInteractions(button,channel,onActivate){
@@ -126,11 +128,11 @@
       button.addEventListener('pointerup',()=>{if(suppressUntil)suppressUntil=clock()+1500;cancel();});
       for(const type of ['pointercancel','pointerleave','lostpointercapture'])button.addEventListener(type,cancel);
       button.addEventListener('contextmenu',event=>{event.preventDefault();cancel();suppressUntil=clock()+1500;confirmRemoval(channel,button);});
-      button.addEventListener('keydown',event=>{if((event.shiftKey&&event.key==='F10')||(!event.altKey&&!event.ctrlKey&&!event.metaKey&&event.key?.toLowerCase()==='i')){event.preventDefault();event.stopPropagation();cancel();suppressUntil=clock()+1500;confirmRemoval(channel,button);}});
+      button.addEventListener('keydown',event=>{if((event.shiftKey&&event.key==='F10')||(!event.altKey&&!event.ctrlKey&&!event.metaKey&&event.key?.toLowerCase()==='i')){event.preventDefault();event.stopPropagation();cancel();suppressUntil=clock()+1500;confirmRemoval(channel,button,true);}});
       button.addEventListener('click',event=>{cancel();if(clock()<suppressUntil){event.preventDefault();event.stopPropagation();return;}onActivate();});
     }
     const cancelPresses=()=>{for(const cancel of [...presses])cancel();};
-    for(const id of ['favorite-channels','network-channels']){get(id)?.addEventListener('scroll',cancelPresses);get(id)?.parentElement?.addEventListener('scroll',cancelPresses);}
+    for(const id of ['favorite-channels','network-channels','channel-panes']){get(id)?.addEventListener('scroll',cancelPresses);get(id)?.parentElement?.addEventListener('scroll',cancelPresses);}
     function renderResult(channel){
       const button=node('button','channel-search-result');button.type='button';button.dataset.id=channel.id;
       const copy=node('span','channel-search-copy'),name=node('strong','search-result-name',channel.name),programmes=node('span','search-result-detail');

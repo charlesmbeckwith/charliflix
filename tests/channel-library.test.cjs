@@ -141,3 +141,15 @@ test('long press cancels on movement or actual list scroll and confirmed removal
   await button.emit('pointerup');await button.emit('click');assert.equal(played,0);
   const actions=p.get('favorite-remove-dialog').children[2];await actions.children[1].emit('click');assert.equal(p.controller.store.has('339'),false);assert.equal(played,0);
 });
+
+
+test('touch removal focuses the dialog without text selection while keyboard removal keeps actionable focus',async()=>{
+  const p=await fixture(),button=p.get('favorite-button');p.controller.attachFavoriteInteractions(button,channel('339','Cartoon Network'),()=>{});
+  await button.emit('pointerdown',{clientX:0,clientY:0,pointerType:'touch'});await p.advance(600);
+  const dialog=p.get('favorite-remove-dialog');assert.equal(dialog.open,true);assert.equal(dialog.dataset.input,'pointer');
+  assert.equal(dialog.attributes.tabindex,'-1');
+  const select=await dialog.emit('selectstart');assert.equal(select.prevented,true);
+  const context=await dialog.emit('contextmenu');assert.equal(context.prevented,true);
+  const actions=dialog.children[2];await actions.children[0].emit('click');
+  await button.emit('keydown',{key:'I'});assert.equal(dialog.dataset.input,'keyboard');
+});

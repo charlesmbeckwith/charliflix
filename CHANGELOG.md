@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.19
+
+- Made portrait Favorites and Networks one sequential scroll surface with sticky section headers, reduced lineup spacing, and kept independent panes in landscape.
+- Retained the player information strip behind a disabled markup feature flag. Simplified the idle slate to Your next watch, the Watch action, and the channel detail.
+- Suppressed native text selection/callouts on favorite long presses and focused the dialog for pointer input while retaining actionable keyboard focus.
+- Preserved playing/paused intent across fullscreen transitions without changing source or position. Healthy inline progress retires the bounded recovery guard; explicit pauses remain authoritative.
+- Added separate persistent viewing statistics and a Settings → See stats panel with channel/show rankings, playback time, recent days, session details and confirmed clearing. Earlier viewing is not backfilled.
+- Added an animated long rounded volume control while dragging or adjusting with keys. Release retracts it; cancel, resize, blur, backgrounding and PiP clean it up. The original slider and audio binding remain in use, with no press-time volume jump and no playback layout reflow.
+
 ## 0.3.18
 
 - Reserved enough channel-list height on short portrait phones to read a complete card in each stacked pane. Landscape layout is unchanged.
