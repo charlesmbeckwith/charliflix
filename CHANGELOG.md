@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.21
+
+- Preserved successful-feed qualification through duplicate media notifications, retried failed saves, and merged/refreshed stored choices across open player contexts. The ten-second advancing-playback requirement remains intact, and buffering breaks qualification even without a time update.
+- Kept the archive programme loading message stable through its initial seek, waited for advancing video before dismissing startup loading, and coalesced short rebuffer events. Positioned each archive descriptor once and protected loading/seek transitions from delayed pause events.
+- Recovered native fullscreen exits that pause before WebKit updates its presentation flags, and treated the fullscreen-ended notification as authoritative. Explicit app pauses and established native pauses stay paused. Native Pause followed by Done within 500 ms is indistinguishable from an exit-induced pause and follows the bounded recovery heuristic; iPhone device confirmation remains necessary.
+
 ## 0.3.20
 
 - Sized the normal stacked portrait video frame at 4:3 instead of stretching it into unused vertical space. The Favorites/Networks scrolling area now receives the remaining height; landscape, Theater, fullscreen and picture-in-picture keep their existing sizing.

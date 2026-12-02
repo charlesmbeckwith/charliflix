@@ -346,6 +346,58 @@ test('an explicit native fullscreen exit can pause before WebKit changes its pre
   assert.equal(video.paused,false);assert.equal(video.playCalls,1);assert.equal(p.attempts.length,1);
 });
 
+test('system native exit recovers a pause before its fullscreen flag changes within the bounded transition window',async()=>{
+  for(const delay of [0,200,500]){
+    const p=await nativeFullscreenPlayer(),video=p.get('video');
+    p.click('start-watching');p.playing();video.currentTime=42;await p.click('fullscreen');
+    const engine=p.current,source=engine.url,requests=p.requests.length;
+    video.pause();assert.equal(video.webkitPresentationMode,'fullscreen');
+    p.elapse(delay);assert.equal(video.paused,true,'a provisional transition pause never resumes inside fullscreen');assert.equal(video.playCalls,undefined);
+    video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');p.elapse(0);await p.flush();
+    assert.equal(video.paused,false,`exit after ${delay}ms`);assert.equal(video.playCalls,1);assert.equal(video.currentTime,42);
+    assert.equal(p.current,engine);assert.equal(engine.url,source);assert.equal(engine.destroyed,undefined);assert.equal(p.requests.length,requests);
+    video.emit('webkitpresentationmodechanged');video.emit('webkitendfullscreen');p.elapse(1501);assert.equal(video.playCalls,1);
+  }
+});
+
+test('native end notification remains authoritative when the presentation flag changes in a later event turn',async()=>{
+  for(const flag of ['mode','boolean']){
+    const p=await nativeFullscreenPlayer(),video=p.get('video');
+    p.click('start-watching');p.playing();video.currentTime=27;await p.click('fullscreen');const engine=p.current;
+    if(flag==='boolean'){delete video.webkitPresentationMode;video.webkitDisplayingFullscreen=true;}
+    video.emit('webkitendfullscreen');video.pause();p.elapse(0);await p.flush();
+    assert.equal(video.paused,false,flag);assert.equal(video.playCalls,1);assert.equal(video.currentTime,27);assert.equal(p.current,engine);
+    assert.equal(p.get('fullscreen').attributes['aria-label'],'Enter fullscreen');assert.equal(video.controls,false);
+    if(flag==='mode')video.webkitPresentationMode='inline';else video.webkitDisplayingFullscreen=false;
+    video.emit('webkitpresentationmodechanged');p.elapse(0);assert.equal(video.playCalls,1);
+    await p.click('fullscreen');assert.equal(p.get('fullscreen').attributes['aria-label'],'Exit fullscreen','a later native entry resets end authority');
+  }
+});
+
+test('a held native pause stays paused and duplicate pause events cannot extend its transition deadline',async()=>{
+  for(const duplicate of [false,true]){
+    const p=await nativeFullscreenPlayer(),video=p.get('video');
+    p.click('start-watching');p.playing();await p.click('fullscreen');video.pause();
+    p.elapse(duplicate?400:501);if(duplicate){video.pause();p.elapse(101);}
+    video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');p.elapse(0);await p.flush();
+    assert.equal(video.paused,true);assert.equal(video.playCalls,undefined);assert.equal(p.attempts.length,1);
+  }
+});
+
+test('native transition pause candidates are canceled by source changes, visibility, PiP, suspension or errors',async()=>{
+  for(const reason of ['source','hidden','pip','suspended','error']){
+    const p=await nativeFullscreenPlayer([channel(),channel('310')]),video=p.get('video');
+    p.click('start-watching');p.playing();await p.click('fullscreen');video.pause();p.elapse(100);
+    if(reason==='source')p.selectChannel('310');
+    if(reason==='hidden'){p.document.hidden=true;p.emitDocument('visibilitychange');p.document.hidden=false;p.emitDocument('visibilitychange');}
+    if(reason==='pip'){p.document.pictureInPictureElement=video;video.emit('enterpictureinpicture');p.document.pictureInPictureElement=null;video.emit('leavepictureinpicture');}
+    if(reason==='suspended')p.suspend();
+    if(reason==='error'){video.error={code:3};video.emit('error');video.error=null;}
+    video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');p.elapse(0);await p.flush();
+    assert.equal(video.paused,true,reason);assert.equal(video.playCalls,undefined,reason);
+  }
+});
+
 test('confirmed inline playback retires fullscreen recovery before a later native pause',async()=>{
   for(const signal of ['timeupdate','playing']){
     const p=await nativeFullscreenPlayer(),video=p.get('video');
@@ -366,13 +418,13 @@ test('a nonadvancing inline timeupdate does not cancel recovery from the fullscr
   p.elapse(0);await p.flush();assert.equal(video.paused,false);assert.equal(video.playCalls,1);
 });
 
-test('fullscreen preserves an existing pause and a deliberate native or app pause without autoplay',async()=>{
+test('fullscreen preserves an existing pause, a held native pause and an explicit app pause without autoplay',async()=>{
   for(const pauseWhen of ['before-entry','native-fullscreen','app-fullscreen','after-exit']){
     const p=await nativeFullscreenPlayer(),video=p.get('video');
     p.click('start-watching');p.playing();
     if(pauseWhen==='before-entry')p.click('play-toggle');
     await p.click('fullscreen');
-    if(pauseWhen==='native-fullscreen')video.pause();
+    if(pauseWhen==='native-fullscreen'){video.pause();p.elapse(501);}
     if(pauseWhen==='app-fullscreen')p.click('play-toggle');
     if(video.paused)video.emit('playing');
     video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');
@@ -731,6 +783,90 @@ function archiveDescriptor(extras = {}) {
     programTitle: 'Example Adult Swim Block', ...extras };
 }
 const jsonResponse = data => ({ ok: true, json: async () => data });
+
+test('archive startup keeps one named loader through seek playing/waiting storms until advancing playback',async()=>{
+  const p=await player([archiveChannel()],{}, {fetchImpl:url=>url.endsWith('/playback')?jsonResponse(archiveDescriptor()):undefined});
+  p.click('start-watching');await p.flush();const video=p.get('video');
+  video.duration=200;video.readyState=1;video.seeking=true;video.emit('loadedmetadata');
+  const message=p.get('loading-text').textContent;
+  assert.match(message,/Loading Example Adult Swim Block/);
+  for(let index=0;index<8;index++){p.playing();video.emit('waiting');video.pause();p.elapse(30);assert.equal(p.get('loading-overlay').hidden,false);assert.equal(p.get('loading-text').textContent,message);}
+  assert.equal(video.playCalls,undefined,'initial playback waits for the archive seek to finish');
+  video.seeking=false;video.readyState=3;video.emit('seeked');p.playing();p.elapse(250);
+  assert.equal(p.get('loading-overlay').hidden,false,'a playing event without advancing frames cannot dismiss startup');
+  p.elapse(250);video.currentTime+=.25;video.emit('timeupdate');p.elapse(199);
+  assert.equal(p.get('loading-overlay').hidden,false);
+  p.elapse(1);assert.equal(p.get('loading-overlay').hidden,true);assert.equal(video.playCalls,1);
+});
+
+test('queued startup pauses preserve the loader while explicit Pause cancels a pending archive seek autoplay',async()=>{
+  const p=await player([archiveChannel()],{}, {fetchImpl:url=>url.endsWith('/playback')?jsonResponse(archiveDescriptor()):undefined});
+  p.click('start-watching');await p.flush();const video=p.get('video');
+  video.pause();assert.equal(p.get('loading-overlay').hidden,false,'a queued load/reset pause is not a deliberate pause');
+  video.duration=200;video.readyState=1;video.seeking=true;video.emit('loadedmetadata');p.playing();
+  p.click('play-toggle');assert.equal(video.paused,true);assert.equal(p.get('loading-overlay').hidden,true);
+  video.seeking=false;video.readyState=3;video.emit('seeked');await p.flush();
+  assert.equal(video.playCalls,undefined,'late seek completion cannot override explicit Pause');
+});
+
+test('duplicate archive metadata never repositions or replays an already positioned recording',async()=>{
+  const p=await player([archiveChannel()],{}, {fetchImpl:url=>url.endsWith('/playback')?jsonResponse(archiveDescriptor()):undefined});
+  p.click('start-watching');await p.flush();const video=p.get('video');video.duration=200;video.emit('loadedmetadata');
+  p.elapse(1000);video.currentTime=70;video.emit('loadedmetadata');video.emit('loadedmetadata');
+  assert.equal(video.currentTime,70);assert.equal(video.playCalls,1);
+});
+
+test('explicit Pause before archive metadata stays authoritative until another explicit Play',async()=>{
+  const p=await player([archiveChannel()],{}, {fetchImpl:url=>url.endsWith('/playback')?jsonResponse(archiveDescriptor()):undefined});
+  p.click('start-watching');await p.flush();const video=p.get('video');
+  p.click('play-toggle');assert.equal(video.playCalls,1);p.click('play-toggle');
+  assert.equal(p.body.dataset.playback,'paused');assert.equal(p.get('play-toggle').attributes['aria-label'],'Play');
+  video.duration=200;video.readyState=3;video.emit('loadedmetadata');video.emit('seeked');await p.flush();
+  assert.equal(video.paused,true);assert.equal(video.playCalls,1,'metadata and seek completion cannot undo deliberate Pause');
+  p.click('play-toggle');await p.flush();assert.equal(video.playCalls,2);assert.equal(video.paused,false);
+});
+
+async function archiveWithProgress(){
+  const p=await player([archiveChannel(),channel()],{}, {fetchImpl:url=>url.endsWith('/playback')?jsonResponse(archiveDescriptor()):undefined});
+  p.selectChannel('1054');await p.flush();const video=p.get('video');video.duration=200;video.emit('loadedmetadata');p.playing();
+  p.elapse(1000);video.currentTime+=1;video.emit('timeupdate');p.elapse(200);
+  assert.equal(p.get('loading-overlay').hidden,true);return p;
+}
+
+test('short rebuffer bursts never paint while sustained buffering paints once and clears on progress',async()=>{
+  const p=await archiveWithProgress(),video=p.get('video');
+  video.emit('waiting');assert.equal(p.body.dataset.playback,'buffering','stalled eligibility changes immediately');
+  p.elapse(40);p.playing();p.elapse(300);assert.equal(p.get('loading-overlay').hidden,true);
+  video.emit('waiting');p.elapse(249);assert.equal(p.get('loading-overlay').hidden,true);
+  p.elapse(1);assert.equal(p.get('loading-overlay').hidden,false);const text=p.get('loading-text').textContent;
+  p.playing();p.elapse(100);video.emit('waiting');assert.equal(p.get('loading-overlay').hidden,false);assert.equal(p.get('loading-text').textContent,text);
+  p.elapse(250);video.currentTime+=.25;video.emit('timeupdate');p.elapse(200);
+  assert.equal(p.get('loading-overlay').hidden,true);assert.equal(p.body.dataset.playback,'playing','real progress recovers a missing playing notification');
+});
+
+test('loading presentation timers cannot outlive a source switch, genuine error or native suspension',async()=>{
+  for(const reason of ['source','error','suspend']){
+    const p=await archiveWithProgress(),video=p.get('video');video.emit('waiting');
+    if(reason==='source')p.selectChannel('339');
+    if(reason==='error'){video.error={code:3};video.emit('error');}
+    if(reason==='suspend')p.suspend();
+    const text=p.get('loading-text').textContent;p.elapse(1000);
+    if(reason==='source'){assert.equal(p.get('loading-text').textContent,text);assert.match(text,/Cartoon Network/);}
+    else assert.equal(p.get('loading-overlay').hidden,true,reason);
+    if(reason==='error')assert.equal(p.get('error-overlay').hidden,false);
+  }
+});
+
+test('waiting without a timeupdate resets working-feed qualification before playback resumes',async()=>{
+  const p=await player([channel()],{}, {library:{createFeedMemory:library.createFeedMemory}}),video=p.get('video');
+  p.click('start-watching');p.playing();
+  for(let position=2;position<=8;position+=2){p.elapse(2000);video.currentTime=position;video.emit('timeupdate');}
+  video.emit('waiting');p.playing();
+  for(let position=10;position<=12;position+=2){p.elapse(2000);video.currentTime=position;video.emit('timeupdate');}
+  assert.equal(p.storage.has(library.SUCCESS_FEEDS_KEY),false,'eight seconds before a stall cannot combine with four seconds after it');
+  for(let position=14;position<=18;position+=2){p.elapse(2000);video.currentTime=position;video.emit('timeupdate');}
+  assert.equal(JSON.parse(p.storage.get(library.SUCCESS_FEEDS_KEY)).feeds['339'],'stream');
+});
 
 test('archive playback uses the bounded descriptor and seeks to its rotation position after metadata arrives', async () => {
   const descriptor = archiveDescriptor();

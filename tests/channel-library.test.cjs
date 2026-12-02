@@ -40,12 +40,102 @@ test('successful feed memory requires ten seconds of real continuous progress an
 });
 
 test('paused, stalled, sought, switched and throttled samples cannot qualify a feed',()=>{
-  for(const reset of [{playing:false},{stalled:true},{position:80},{generation:2},{time:30000}]){
+  for(const reset of [{playing:false},{stalled:true},{seeking:true},{position:80},{position:8,time:8500},{generation:2},{time:7000},{time:30000}]){
     const saved=storage(),memory=createFeedMemory({storage:saved});
     const sample=(time,position,extra={})=>memory.sample({channelId:'339',feedId:'stream',generation:1,time,position,playing:true,stalled:false,...extra});
     sample(0,0);sample(4000,4);sample(8000,8);sample(9000,9,reset);sample(11000,11);
     assert.equal(saved.getItem(SUCCESS_FEEDS_KEY),null);
   }
+});
+
+function qualifyFeed(memory,channelId,feedId,{time=0,position=0,generation=1}={}){
+  let result=false;
+  for(let elapsed=0;elapsed<=10000;elapsed+=2000)result=memory.sample({channelId,feedId,generation,time:time+elapsed,position:position+elapsed/1000,playing:true,stalled:false});
+  return result;
+}
+
+test('duplicate media events cannot erase otherwise continuous successful-feed progress',()=>{
+  const saved=storage(),memory=createFeedMemory({storage:saved});
+  const sample=(time,position)=>memory.sample({channelId:'310',feedId:'cast',generation:1,time,position,playing:true,stalled:false});
+  sample(0,0);sample(2000,2);sample(4000,4);
+  assert.equal(sample(4000,4),false,'playing and timeupdate can describe the exact same media sample');
+  sample(6000,6);sample(8000,8);
+  assert.equal(sample(10000,10),true,'ten actual advancing seconds still qualify despite a duplicate event');
+  assert.equal(JSON.parse(saved.getItem(SUCCESS_FEEDS_KEY)).feeds['310'],'cast');
+});
+
+test('paired playing/timeupdate frames add no duplicate credit and still require ten full media seconds',()=>{
+  const saved=storage(),memory=createFeedMemory({storage:saved});
+  const sample=(time,position)=>memory.sample({channelId:'310',feedId:'cast',generation:1,time,position,playing:true,stalled:false});
+  for(let time=0;time<10000;time+=250){
+    assert.equal(sample(time,time/1000),false);
+    assert.equal(sample(time+10,time/1000),false,'an adjacent event with no new media earns no time');
+  }
+  assert.equal(saved.getItem(SUCCESS_FEEDS_KEY),null,'39 progressing intervals are only9.75 seconds');
+  assert.equal(sample(10000,10),true);
+  assert.equal(JSON.parse(saved.getItem(SUCCESS_FEEDS_KEY)).feeds['310'],'cast');
+});
+
+test('a failed successful-feed save is retried without losing its qualified in-memory choice',()=>{
+  const saved=storage({[SUCCESS_FEEDS_KEY]:JSON.stringify({version:1,feeds:{'310':'stream'}})}),write=saved.setItem;
+  let fail=true,attempts=0;
+  saved.setItem=(key,value)=>{attempts++;if(fail)throw new Error('Storage temporarily unavailable');write(key,value);};
+  const memory=createFeedMemory({storage:saved});
+  assert.equal(qualifyFeed(memory,'310','cast'),true);
+  assert.equal(memory.get('310',[{id:'stream'},{id:'cast'}]).id,'cast','this session can retain proven playback while saving fails');
+  assert.equal(JSON.parse(saved.getItem(SUCCESS_FEEDS_KEY)).feeds['310'],'stream');
+  fail=false;
+  memory.sample({channelId:'310',feedId:'cast',generation:1,time:12000,position:12,playing:true,stalled:false});
+  assert.equal(attempts,2,'later valid progress retries the pending save');
+  assert.equal(createFeedMemory({storage:saved}).get('310',[{id:'stream'},{id:'cast'}]).id,'cast');
+});
+
+test('independent player contexts merge qualified channels instead of replacing another saved success',()=>{
+  const saved=storage(),first=createFeedMemory({storage:saved}),second=createFeedMemory({storage:saved});
+  qualifyFeed(first,'339','cast');qualifyFeed(second,'310','stream');
+  assert.deepEqual(JSON.parse(saved.getItem(SUCCESS_FEEDS_KEY)).feeds,{'339':'cast','310':'stream'});
+  assert.equal(first.get('310',[{id:'stream'},{id:'cast'}]).id,'stream','an already-open context reads another context’s newer success');
+  assert.equal(second.get('339',[{id:'stream'},{id:'cast'}]).id,'cast');
+});
+
+test('an unsaved qualified choice survives refresh while later saves merge other channels',()=>{
+  const saved=storage(),write=saved.setItem,first=createFeedMemory({storage:saved}),second=createFeedMemory({storage:saved});
+  saved.setItem=()=>{throw new Error('Unavailable');};qualifyFeed(first,'310','cast');
+  saved.setItem=write;qualifyFeed(second,'339','stream');
+  assert.equal(first.get('310',[{id:'cast'}]).id,'cast');
+  assert.equal(first.get('339',[{id:'stream'}]).id,'stream');
+  first.sample({channelId:'310',feedId:'cast',generation:1,time:12000,position:12,playing:true,stalled:false});
+  assert.deepEqual(JSON.parse(saved.getItem(SUCCESS_FEEDS_KEY)).feeds,{'310':'cast','339':'stream'});
+});
+
+test('corrupt saved feed memory can recover from newly proven playback and missing storage keeps session memory',()=>{
+  const saved=storage({[SUCCESS_FEEDS_KEY]:'{broken'}),memory=createFeedMemory({storage:saved});
+  assert.equal(memory.get('310',[{id:'cast'}]),undefined);
+  assert.equal(qualifyFeed(memory,'310','cast'),true);
+  assert.equal(createFeedMemory({storage:saved}).get('310',[{id:'cast'}]).id,'cast');
+  const volatile=createFeedMemory();qualifyFeed(volatile,'310','stream');volatile.reset();
+  assert.equal(volatile.get('310',[{id:'stream'}]).id,'stream');
+  assert.equal(volatile.get('339',[{id:'stream'}]),undefined,'memory remains per channel even without storage');
+});
+
+test('temporarily unreadable storage does not erase a pending success and reset retries an already qualified save',()=>{
+  const saved=storage(),read=saved.getItem,memory=createFeedMemory({storage:saved});
+  saved.getItem=()=>{throw new Error('Temporarily unavailable');};
+  assert.equal(qualifyFeed(memory,'310','cast'),true);
+  assert.equal(memory.get('310',[{id:'cast'}]).id,'cast');
+  saved.getItem=read;memory.reset();
+  assert.equal(createFeedMemory({storage:saved}).get('310',[{id:'cast'}]).id,'cast');
+});
+
+test('feed-memory bounds retain a newly qualified feed while preserving valid records from the saved map',()=>{
+  const feeds=Object.fromEntries(Array.from({length:500},(_,index)=>['channel-'+index,'stream']));
+  const saved=storage({[SUCCESS_FEEDS_KEY]:JSON.stringify({version:1,feeds})}),memory=createFeedMemory({storage:saved});
+  qualifyFeed(memory,'310','cast');
+  const stored=JSON.parse(saved.getItem(SUCCESS_FEEDS_KEY));
+  assert.equal(Object.keys(stored.feeds).length,500);
+  assert.equal(stored.feeds['310'],'cast');
+  assert.equal(memory.get('310',[{id:'cast'}]).id,'cast');
+  assert.equal(stored.feeds['channel-499'],'stream');
 });
 
 async function fixture(options={}){
