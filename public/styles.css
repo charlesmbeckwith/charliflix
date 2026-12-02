@@ -603,3 +603,37 @@ body.android-app[data-playback=playing] .playback-metadata #go-live,body.android
 .player-controls .icon-button svg,.player-controls .view-button svg{width:24px;height:24px;flex:none}
 .player-controls .view-button>span{display:none}
 @media(max-width:780px){.player-controls{padding-top:4px;padding-bottom:4px}}
+
+/* Keep discovery outside the independently scrolling channel panes. */
+.lineup-search{flex:none;padding:0 2px 10px}
+.lineup-search .search-channels-button{min-height:36px}
+.player-search:empty{display:none}
+.playback-metadata .player-search .search-channels-button{width:auto;white-space:nowrap;min-height:32px;padding:6px 9px}
+.playback-metadata #quality-label[hidden],.android-app .playback-metadata #quality-label[hidden]{display:none!important}
+.under-player,.android-app .under-player{align-items:flex-start;padding:8px 0 5px;gap:10px;align-self:start}
+.under-player p{align-items:flex-start;line-height:1.5}
+#playback-note{white-space:pre-line;line-height:1.45}
+.settings-select{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.settings-select>span{flex:1;min-width:180px}
+.settings-select strong,.settings-select>span>span{display:block}
+.settings-select strong{font-size:13px;margin-bottom:5px}
+.settings-select>span>span{font-size:12px;line-height:1.6;color:var(--dim)}
+.settings-select select{max-width:100%;min-height:40px;padding:8px 10px;background:var(--panel);color:var(--text);border:1px solid var(--accent-border);border-radius:7px}
+.settings-sign-out{display:block;width:100%;min-height:44px;margin-top:24px;border:1px solid #e88f8f55;border-radius:8px;padding:11px 16px;background:transparent;color:#ff9c9c;font-size:14px;font-weight:600}
+.settings-sign-out:hover{background:#e4666614}
+.settings-sign-out:disabled{opacity:.6}
+.stage{position:relative}
+.hide-controls-button{position:absolute;z-index:6;top:12px;left:14px;display:flex;align-items:center;gap:6px;min-height:36px;padding:7px 10px;border:1px solid #ffffff40;border-radius:8px;background:#0009;color:#fff;font-size:12px}
+.hide-controls-button svg{width:18px;height:18px;fill:none}
+.hide-controls-button[hidden]{display:none!important}
+.controls-hidden .hide-controls-button{opacity:0;pointer-events:none}
+@media(max-width:540px) and (orientation:portrait){
+  .channel-panes{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
+  .playback-metadata{flex-wrap:wrap;max-width:58%;row-gap:4px}
+  .playback-metadata .player-search .search-channels-button{font-size:10px;padding:5px 7px;gap:4px}
+  .under-player{gap:8px}
+}
+
+@media(max-width:380px){.hide-controls-button{padding:7px;width:36px;height:36px}.hide-controls-button>span{display:none}}
+
+.app-shell{padding-bottom:8px}
