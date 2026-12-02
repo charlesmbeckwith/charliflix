@@ -558,6 +558,10 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
     public void testViewingStatsRealModuleUiAndActivityRecreation() throws Exception {
         Instrumentation instrumentation = getInstrumentation();
         Context context = instrumentation.getTargetContext();
+        java.util.regex.Matcher sizes = java.util.regex.Pattern.compile("(?:Physical|Override) size: (\\d+x\\d+)").matcher(shell("wm size"));
+        String originalSize = null;
+        while (sizes.find()) originalSize = sizes.group(1);
+        assertNotNull("Original display geometry available for the optional info fixture", originalSize);
         Intent launch = new Intent().setClassName(context.getPackageName(), MainActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         Activity activity = instrumentation.startActivitySync(launch);
         WebView web = awaitPlayer(activity);
@@ -568,9 +572,17 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
             assertEquals("Idle copy presents the title, Watch action and invitation in order", "true", evaluate(web,
                     "document.getElementById('welcome-title').textContent==='Your next watch'&&[...document.getElementById('idle-slate').children].map(node=>node.id).join(',')==='welcome-title,start-watching,welcome-detail'&&document.getElementById('welcome-detail').textContent.endsWith('is just a click away.')"));
             assertEquals("The retained player info strip is disabled by default", "true", evaluate(web, "document.documentElement.dataset.playerInfo==='false'&&getComputedStyle(document.querySelector('.under-player')).display==='none'"));
+            // The short handheld layout intentionally hides this optional
+            // strip independently of its feature flag. Verify enabled markup
+            // in a supported larger viewport, then restore the phone fixture.
+            shell("wm size 1440x1080");
+            awaitJavascript(web, "innerWidth>780", "true");
             evaluate(web, "document.documentElement.dataset.playerInfo='true';true");
+            awaitStablePlayerLayout(web);
             assertEquals("The optional player info strip still renders with centered alignment", "true", evaluate(web, "getComputedStyle(document.querySelector('.under-player')).display!=='none'&&getComputedStyle(document.querySelector('.under-player')).alignItems==='center'"));
             evaluate(web, "document.documentElement.dataset.playerInfo='false';window.CharliflixStats.store.clear();window.CharliflixStats.tracker.reset();true");
+            shell("wm size " + originalSize);
+            awaitStablePlayerLayout(web);
             // Exercise the actual statistics module with controlled advancing
             // samples. These four seconds are fixture data, not real playback.
             // All timestamps stay inside the store's five-second clock bound.
@@ -592,10 +604,12 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
             JSONArray historyAfter = new JSONArray("[" + evaluate(web, "localStorage.getItem('charliflix:watch-history:v1')") + "]");
             assertEquals("Stats collection leaves watched-episode history unchanged", saved.isNull("history") ? null : saved.getString("history"), historyAfter.isNull(0) ? null : historyAfter.getString(0));
         } finally {
-            if (activity != null && !activity.isDestroyed()) {
-                evaluate(web, "document.documentElement.dataset.playerInfo='false';window.CharliflixStats.tracker.reset();window.CharliflixHistory.flush();" + restoreStorageScript(saved, "stats", "charliflix:viewing-stats:v1") + restoreStorageScript(saved, "history", "charliflix:watch-history:v1") + "window.CharliflixStats.store.refresh();window.CharliflixHistory.refresh();true");
-                finishAndWait(activity);
-            }
+            try {
+                if (activity != null && !activity.isDestroyed()) {
+                    evaluate(web, "document.documentElement.dataset.playerInfo='false';window.CharliflixStats.tracker.reset();window.CharliflixHistory.flush();" + restoreStorageScript(saved, "stats", "charliflix:viewing-stats:v1") + restoreStorageScript(saved, "history", "charliflix:watch-history:v1") + "window.CharliflixStats.store.refresh();window.CharliflixHistory.refresh();true");
+                    finishAndWait(activity);
+                }
+            } finally { shell("wm size " + originalSize); }
         }
     }
 
