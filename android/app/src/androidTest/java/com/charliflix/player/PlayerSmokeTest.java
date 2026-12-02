@@ -172,6 +172,7 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
         if ("portrait".equals(orientation)) {
             assertEquals("Phone portrait channel sections stack at the full available list width", "true", evaluate(web,
                     "(()=>{const all=document.querySelector('.channel-panes').getBoundingClientRect(),favorite=document.getElementById('favorite-channels').parentElement.getBoundingClientRect(),network=document.getElementById('network-channels').parentElement.getBoundingClientRect();return innerWidth<=540&&innerHeight>innerWidth&&Math.abs(favorite.x-network.x)<=1&&Math.abs(favorite.width-all.width)<=1&&Math.abs(network.width-all.width)<=1&&favorite.bottom<=network.top+1})()"));
+            assertReadableChannelPanes(web, 0);
         }
         evaluate(web, "window.charliflixLayoutSmoke={baseline:(()=>{const r=document.getElementById('screen').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}})()};for(const card of document.querySelectorAll('.channel-card')){card.querySelector('.channel-name').textContent='A Very Long Channel Name That Must Never Reach Into The Video Panel';card.querySelector('.channel-now').textContent='The Extremely Long Television Show Name And Its Special Anniversary Presentation';let episode=card.querySelector('.channel-episode');if(!episode){episode=document.createElement('span');episode.className='channel-episode';card.querySelector('.channel-copy').appendChild(episode)}episode.hidden=false;episode.textContent='Season 12 Episode 24: A Very Long Episode Name That Needs Its Own Scrolling Text Row'}window.CharliflixScrollText?.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>window.charliflixLayoutSmoke.ready=true));true");
         awaitJavascript(web, "window.charliflixLayoutSmoke.ready===true", "true");
@@ -232,6 +233,7 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
     }
 
     private void assertAdaptiveControlsAndIndependentPanes(WebView web) throws Exception {
+        assertReadableChannelPanes(web, 84);
         assertEquals("Seek actions stay visible on one bounded controls row", "true", evaluate(web,
                 "(()=>{const row=document.querySelector('.player-controls'),r=row.getBoundingClientRect(),left=document.querySelector('.controls-left').getBoundingClientRect(),right=document.querySelector('.controls-right').getBoundingClientRect(),ids=['play-toggle','seek-back','seek-forward','fullscreen'];return left.right<=right.left+1&&ids.every(id=>{const e=document.getElementById(id),b=e.getBoundingClientRect();return e.getClientRects().length>0&&b.width>=32&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1})})()"));
         assertEquals("LIVE and quality stay above the video", "true", evaluate(web, "!!document.querySelector('.now-heading #go-live')&&!!document.querySelector('.now-heading #quality-label')"));
@@ -247,6 +249,18 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
             evaluate(web, "document.querySelector('#volume-popover [data-close-player-popup]').click();true");
         } else {
             assertEquals("When space permits the full volume slider remains inline", "true", evaluate(web, "document.querySelector('.player-controls #volume').getBoundingClientRect().width>=40"));
+        }
+    }
+
+    private void assertReadableChannelPanes(WebView web, int minimumHeight) throws Exception {
+        String encoded = evaluate(web, "JSON.stringify(['favorite-channels','network-channels'].map(id=>{const pane=document.getElementById(id),cards=[...pane.querySelectorAll('.channel-card')];return {id,height:pane.clientHeight,cardCount:cards.length,tallestCard:Math.max(0,...cards.map(card=>card.getBoundingClientRect().height))}}))");
+        JSONArray panes = new JSONArray(new JSONArray("[" + encoded + "]").getString(0));
+        for (int index = 0; index < panes.length(); index++) {
+            JSONObject pane = panes.getJSONObject(index);
+            assertTrue("The readability fixture contains channel cards: " + pane, pane.getInt("cardCount") > 0);
+            double required = Math.max(minimumHeight, Math.ceil(pane.getDouble("tallestCard")));
+            assertTrue("A channel pane must show at least one complete row (required " + required + "): " + pane,
+                    pane.getDouble("height") >= required);
         }
     }
 
