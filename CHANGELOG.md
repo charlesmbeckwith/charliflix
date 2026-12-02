@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.22
+
+- Added the separate, persistent **Advanced Adult Swim Playback Controls** setting, off by default. It reveals an archive-only overlay without resizing the video or adding a toolbar row.
+- Added searchable block browsing, optional source descriptions/year, full trimmed-block scrubbing, Next block and Return to rotation. Block playback starts at the exact published beginning, keeps its selection on retry, preserves pauses during scrubbing and follows manifest order at the end. Return to rotation rejoins the current scheduled block/position.
+- Kept guide scheduling on the rotation; manual-block viewing uses the actual selected title in Stats without guessing individual episodes. Block IDs resolve only against the bounded validated source catalog; query/cursor, origin and sign-in protections remain enforced.
+
 ## 0.3.21
 
 - Preserved successful-feed qualification through duplicate media notifications, retried failed saves, and merged/refreshed stored choices across open player contexts. The ten-second advancing-playback requirement remains intact, and buffering breaks qualification even without a time update.
