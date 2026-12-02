@@ -41,7 +41,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
       this.children = [];
       this.dataset = {};
       this.attributes = {};
-      this.hidden = id === 'error-overlay' || id === 'loading-overlay';
+      this.hidden = ['error-overlay', 'loading-overlay', 'hide-controls'].includes(id);
       this.paused = true;
       this.currentTime = 0;
       this.readyState = 0;
@@ -64,7 +64,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
     setAttribute(name, value) { this.attributes[name] = value; }
     removeAttribute(name) { delete this.attributes[name]; if (name === 'src') this.src = ''; }
     replaceChildren(...children) { this.children = children; }
-    append(...children) { this.children.push(...children); }
+    append(...children) { for (const child of children) { if(child.parentElement)child.parentElement.children=child.parentElement.children.filter(item=>item!==child);child.parentElement=this;this.children.push(child); } }
     querySelector() { return this.inner ??= new Element(); }
     matches() { return false; }
     contains() { return false; }
@@ -154,6 +154,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
     nativeState: () => context.window.charliflixAndroidState(),
     setPip: enabled => context.window.charliflixSetPictureInPicture(enabled),
     preferenceChanged: () => context.window.charliflixPictureInPicturePreferenceChanged(),
+    searchPlacementChanged: () => context.window.charliflixSearchPlacementChanged(),
     programmes: values => guideOptions.onCurrentProgrammes(values),
     get current() { return Hls.instances.at(-1); },
     get attempts() { return Hls.instances; },
@@ -214,6 +215,55 @@ test('fullscreen prefers the stage API and standard exit preserves custom contro
   assert.equal(p.get('fullscreen').attributes['aria-label'],'Enter fullscreen');
 });
 
+test('explicit fullscreen hide overcomes retained control focus and survives passive events until deliberate input',async()=>{
+  let popup=false;const closeArguments=[];
+  const p=await player([channel()],{}, {controls:{isOpen:()=>popup,close:restore=>{closeArguments.push(restore);popup=false;return true;}}});
+  const stage=p.get('.stage'),controls=p.get('controls'),play=p.get('play-toggle');
+  controls.contains=element=>element===play;
+  stage.requestFullscreen=async()=>{p.document.fullscreenElement=stage;p.emitDocument('fullscreenchange');};
+  p.document.exitFullscreen=async()=>{p.document.fullscreenElement=null;p.emitDocument('fullscreenchange');};
+  p.click('start-watching');p.playing();const engine=p.current;
+  await p.click('fullscreen');
+  assert.equal(p.get('hide-controls').hidden,false);
+  p.elapse(3000);
+  assert.equal(p.body.classList.contains('controls-hidden'),false,'keyboard/controller focus intentionally keeps automatic controls visible');
+  popup=true;p.get('hide-controls').focus();p.click('hide-controls');
+  assert.equal(popup,false);assert.equal(closeArguments.at(-1),false,'explicit dismissal must not refocus the closed popover opener');
+  assert.equal(p.document.activeElement,stage);assert.equal(controls.inert,true);assert.equal(p.body.classList.contains('controls-hidden'),true);
+  controls.emit('focusout');controls.emit('pointerleave');p.elapse(6000);
+  assert.equal(p.body.classList.contains('controls-hidden'),true,'focus movement and pointerleave caused by hiding cannot reopen controls');
+  stage.emit('pointerdown');
+  assert.equal(p.body.classList.contains('controls-hidden'),false);assert.equal(controls.inert,false);
+  p.click('hide-controls');p.key('ArrowRight',{target:stage});
+  assert.equal(p.body.classList.contains('controls-hidden'),false,'a deliberate controller key reveals the hidden controls');
+  assert.equal(controls.inert,false);assert.equal(p.current,engine);assert.equal(engine.destroyed,undefined);assert.equal(p.get('video').paused,false);
+  p.click('hide-controls');await p.click('fullscreen');
+  assert.equal(p.get('hide-controls').hidden,true);assert.equal(controls.inert,false);assert.equal(p.body.classList.contains('controls-hidden'),false);
+});
+
+test('paused theater can hide immediately while inline playback ignores the hidden action',async()=>{
+  const p=await player(),controls=p.get('controls');
+  p.click('hide-controls');assert.equal(p.body.classList.contains('controls-hidden'),false);
+  assert.equal(p.get('hide-controls').hidden,true);
+  p.click('theater');p.get('hide-controls').focus();p.click('hide-controls');
+  assert.equal(p.get('video').paused,true);assert.equal(p.body.classList.contains('controls-hidden'),true);assert.equal(controls.inert,true);
+  p.get('.stage').emit('pointermove');
+  assert.equal(p.body.classList.contains('controls-hidden'),false);assert.equal(controls.inert,false);
+  p.click('theater');assert.equal(p.get('hide-controls').hidden,true);assert.equal(p.attempts.length,0);
+});
+
+test('Search placement moves the same wired button between the shared lineup header and player metadata',async()=>{
+  let placement='lineup',clicks=0;
+  const p=await player([channel()],{}, {settings:{getSearchPlacement:()=>placement,isPictureInPictureEnabled:()=>true}}),button=p.get('search-channels');
+  button.addEventListener('click',()=>clicks++);
+  assert.equal(button.parentElement,p.get('lineup-search'));assert.equal(p.get('lineup-search').hidden,false);assert.equal(p.get('player-search').hidden,true);
+  placement='player';p.searchPlacementChanged();p.click('search-channels');
+  assert.equal(button.parentElement,p.get('player-search'));assert.equal(p.get('lineup-search').hidden,true);assert.equal(p.get('player-search').hidden,false);
+  placement='lineup';p.searchPlacementChanged();p.click('search-channels');
+  assert.equal(button.parentElement,p.get('lineup-search'));assert.equal(clicks,2);assert.equal(p.get('player-search').children.includes(button),false);
+  assert.equal(p.get('lineup-search').children.filter(item=>item===button).length,1);assert.equal(p.attempts.length,0);
+});
+
 test('iPhone native fullscreen supports its own enter, system exit and button exit events',async()=>{
   const p=await player();
   const video=p.get('video');
@@ -224,6 +274,8 @@ test('iPhone native fullscreen supports its own enter, system exit and button ex
   video.webkitExitFullscreen=()=>{exited++;video.webkitDisplayingFullscreen=false;video.emit('webkitendfullscreen');};
   await p.click('fullscreen');
   assert.equal(entered,1);assert.equal(video.controls,true);
+  assert.equal(p.get('hide-controls').hidden,true,'native video fullscreen owns its controls');
+  p.click('hide-controls');assert.equal(p.body.classList.contains('controls-hidden'),false);
   assert.equal(p.get('fullscreen').attributes['aria-label'],'Exit fullscreen');
   video.webkitDisplayingFullscreen=false;video.emit('webkitendfullscreen');
   assert.equal(video.controls,false,'native Done restores the app controls');
@@ -239,6 +291,7 @@ test('video element fullscreen falls back when the stage API is absent',async()=
   video.requestFullscreen=async()=>{assert.equal(video.controls,true);p.document.fullscreenElement=video;p.emitDocument('fullscreenchange');};
   await p.click('fullscreen');
   assert.equal(video.controls,true);
+  assert.equal(p.get('hide-controls').hidden,true,'video-only fullscreen cannot render the custom stage action');
   assert.equal(p.get('fullscreen').attributes['aria-label'],'Exit fullscreen');
   p.document.fullscreenElement=null;p.emitDocument('fullscreenchange');
   assert.equal(video.controls,false);
@@ -870,7 +923,7 @@ test('WebKit PiP rechecks metadata support, respects its veto and preserves the 
   p.click('start-watching');p.playing();
   assert.equal(p.get('picture-in-picture').hidden,false);
   assert.equal(p.get('picture-in-picture').disabled,true);
-  assert.match(p.get('playback-note').textContent,/Home Screen app.*Safari/);
+  assert.match(p.get('playback-note').textContent,/Home Screen app\.[\s\S]*Open Charliflix in Safari\./);
   await p.click('picture-in-picture');
   assert.equal(standardCalls,0,'a false WebKit probe must veto the misleading standard API');
   supported=true;video.emit('loadedmetadata');

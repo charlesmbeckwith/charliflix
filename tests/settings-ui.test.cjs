@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {create,THEMES,THEME_KEY,PIP_KEY,ADVANCED_KEY}=require('../public/settings-ui.js');
+const {create,THEMES,THEME_KEY,PIP_KEY,ADVANCED_KEY,SEARCH_PLACEMENT_KEY,SEARCH_PLACEMENTS}=require('../public/settings-ui.js');
 
 function fixture(initial={},options={}) {
   const storage=new Map(Object.entries(initial)),nodes=new Map();
@@ -19,7 +19,7 @@ function fixture(initial={},options={}) {
   const document={getElementById:get,documentElement:{dataset:{}},querySelectorAll:()=>choices,activeElement:get('open-settings')};
   let entries=options.entries||[],listener,clears=0;
   const history={getEntries:()=>entries,subscribe:callback=>{listener=callback;return()=>{listener=null;};},clear(){clears++;if(options.clearFails)return{ok:false};entries=[];listener?.();return{ok:true};}};
-  const settings=create({document,android:options.android!==false,onPictureInPictureChange:options.onPictureInPictureChange,onAdvancedChange:options.onAdvancedChange,history,storage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>{if(options.storageFails)throw new Error('Storage full');storage.set(key,value);}}});
+  const settings=create({document,android:options.android!==false,onPictureInPictureChange:options.onPictureInPictureChange,onAdvancedChange:options.onAdvancedChange,onSearchPlacementChange:options.onSearchPlacementChange,history,storage:{getItem:key=>{if(options.storageReadFails)throw new Error('Storage unavailable');return storage.get(key)??null;},setItem:(key,value)=>{if(options.storageFails)throw new Error('Storage full');storage.set(key,value);}}});
   return{get,choices,document,storage,settings,get clears(){return clears;},setEntries(value){entries=value;listener?.();},click:id=>get(id).emit('click')};
 }
 
@@ -133,4 +133,54 @@ test('invalid advanced storage stays off and failed saves report temporary setti
   assert.equal(p.get('settings-advanced').checked,true);
   assert.match(p.get('settings-status').textContent,/Couldn.t save/);
   assert.equal(p.storage.get(ADVANCED_KEY),'yes');
+});
+
+test('Search Channels starts in the lineup and its selected placement survives reopening independently of existing preferences',()=>{
+  const changes=[];
+  const p=fixture({[THEME_KEY]:'pink',[PIP_KEY]:'false',[ADVANCED_KEY]:'true'},{onSearchPlacementChange:value=>changes.push(value)});
+  assert.deepEqual(SEARCH_PLACEMENTS,['lineup','player']);
+  assert.equal(p.settings.getSearchPlacement(),'lineup');
+  assert.equal(p.document.documentElement.dataset.searchPlacement,'lineup');
+  assert.equal(p.get('settings-search-placement').value,'lineup');
+  p.get('settings-search-placement').value='player';p.get('settings-search-placement').emit('change');
+  assert.deepEqual(changes,['player']);
+  assert.equal(p.storage.get(SEARCH_PLACEMENT_KEY),'player');
+  const reopened=fixture(Object.fromEntries(p.storage));
+  assert.equal(reopened.settings.getSearchPlacement(),'player');
+  assert.equal(reopened.document.documentElement.dataset.searchPlacement,'player');
+  assert.equal(reopened.get('settings-search-placement').value,'player');
+  assert.equal(reopened.settings.getTheme(),'pink');
+  assert.equal(reopened.settings.isPictureInPictureEnabled(),false);
+  assert.equal(reopened.settings.isAdvancedEnabled(),true);
+  assert.equal(reopened.settings.setSearchPlacement('lineup'),true);
+  assert.equal(fixture(Object.fromEntries(reopened.storage)).settings.getSearchPlacement(),'lineup');
+});
+
+test('invalid Search Channels placement values fall back without changing saved data or notifying layout',()=>{
+  for(const saved of ['sidebar','PLAYER','player\n','<svg>','{"placement":"player"}']){
+    const changes=[];
+    const p=fixture({[SEARCH_PLACEMENT_KEY]:saved},{onSearchPlacementChange:value=>changes.push(value)});
+    assert.equal(p.settings.getSearchPlacement(),'lineup');
+    assert.equal(p.get('settings-search-placement').value,'lineup');
+    for(const value of ['',null,undefined,{},'PLAYER','sidebar'])assert.equal(p.settings.setSearchPlacement(value),false);
+    assert.equal(p.document.documentElement.dataset.searchPlacement,'lineup');
+    assert.equal(p.storage.get(SEARCH_PLACEMENT_KEY),saved);
+    assert.deepEqual(changes,[]);
+  }
+});
+
+test('Search Channels handles unavailable storage and reports a temporary selection after save failure',()=>{
+  const unreadable=fixture({[SEARCH_PLACEMENT_KEY]:'player'},{storageReadFails:true});
+  assert.equal(unreadable.settings.getSearchPlacement(),'lineup');
+  assert.equal(unreadable.document.documentElement.dataset.searchPlacement,'lineup');
+  const changes=[];
+  const p=fixture({[SEARCH_PLACEMENT_KEY]:'lineup'},{storageFails:true,onSearchPlacementChange:value=>changes.push(value)});
+  assert.equal(p.settings.setSearchPlacement('player'),true);
+  assert.equal(p.settings.getSearchPlacement(),'player');
+  assert.equal(p.get('settings-search-placement').value,'player');
+  assert.equal(p.document.documentElement.dataset.searchPlacement,'player');
+  assert.deepEqual(changes,['player']);
+  assert.equal(p.storage.get(SEARCH_PLACEMENT_KEY),'lineup');
+  assert.match(p.get('settings-status').textContent,/Couldn’t save.*until the app closes/);
+  assert.equal(fixture(Object.fromEntries(p.storage)).settings.getSearchPlacement(),'lineup');
 });

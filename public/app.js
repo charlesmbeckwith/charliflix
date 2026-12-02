@@ -83,9 +83,7 @@
       if(!response.ok&&response.status!==401)throw new Error('Sign-out unavailable');
       window.location.assign('/auth/login');
     } catch {
-      button.disabled=false;$('update-result').hidden=false;
-      $('update-message').textContent='Couldn’t sign out. Try again.';
-      $('open-release').hidden=true;$('restart-update').hidden=true;
+      button.disabled=false;$('settings-status').textContent='Couldn’t sign out. Try again.';
     }
   });
   const initials = { '339':'CN', '310':'CC', '317':'FX', '298':'FXX', '303':'AMC', '51':'abc', '52':'CBS', '53':'NBC', '54':'FOX', '210':'PBS', '300':'CW', '1054':'[as]' };
@@ -137,7 +135,7 @@
   function appleTouchPresentation() { return typeof video.webkitSetPresentationMode==='function'&&((window.navigator?.maxTouchPoints||0)>0||'ontouchstart' in window); }
   function pictureInPictureHint() {
     const standalone=window.navigator?.standalone===true||window.matchMedia?.('(display-mode: standalone)')?.matches===true;
-    return standalone&&appleTouchPresentation()&&state.receivedPlayback&&!pictureInPictureSupport().backend?'Picture-in-picture isn’t available in this Home Screen app. Open Charliflix in Safari.':'';
+    return standalone&&appleTouchPresentation()&&state.receivedPlayback&&!pictureInPictureSupport().backend?'Picture-in-picture isn’t available in this Home Screen app.\nOpen Charliflix in Safari.':'';
   }
   function pictureInPictureSupport() {
     if(androidNative)return {available:false,backend:null};
@@ -234,11 +232,36 @@
   const controls = document.querySelector('.player-controls');
   const stage=document.querySelector('.stage');
   function overlayControls() { return theater||document.fullscreenElement===stage; }
+  function updateSearchPlacement() {
+    const player=window.CharliflixSettings?.getSearchPlacement?.()==='player';
+    const home=$(player?'player-search':'lineup-search');
+    if(home&&$('search-channels').parentElement!==home)home.append($('search-channels'));
+    $('lineup-search').hidden=player;
+    $('player-search').hidden=!player;
+  }
+  window.charliflixSearchPlacementChanged=updateSearchPlacement;
+  updateSearchPlacement();
+  function hideTheaterControls() {
+    if(!overlayControls())return;
+    clearTimeout(controlsTimer);
+    window.CharliflixPlayerControls?.close(false);
+    if(controls.contains(document.activeElement)||document.querySelector('.playback-metadata').contains(document.activeElement)||$('hide-controls')===document.activeElement)stage.focus({preventScroll:true});
+    controls.inert=true;
+    document.querySelector('.playback-metadata').inert=true;
+    $('hide-controls').tabIndex=-1;
+    clearTimeout(controlsTimer);
+    document.body.classList.add('controls-hidden');
+  }
+  $('hide-controls').addEventListener('click',hideTheaterControls);
   function showTheaterControls() {
     clearTimeout(controlsTimer);
+    controls.inert=false;
+    document.querySelector('.playback-metadata').inert=false;
+    $('hide-controls').tabIndex=0;
+    $('hide-controls').hidden=!overlayControls();
     document.body.classList.remove('controls-hidden');
     if(overlayControls() && !video.paused) controlsTimer = setTimeout(() => {
-      if(!controls.matches(':hover') && !controls.contains(document.activeElement)) document.body.classList.add('controls-hidden');
+      if(!controls.matches(':hover') && !controls.contains(document.activeElement)&&!window.CharliflixPlayerControls?.isOpen())hideTheaterControls();
     }, 3000);
   }
   function setTheater(enabled) {
@@ -448,7 +471,7 @@
       updateSeekControls();
     }
     if(document.body.dataset.playback==='paused'){state.lastProgressAt=Date.now();armStallTimer(state.selected?.playbackType==='file'?(state.receivedPlayback?playbackDelay():state.startupDelay):35000);}try { await video.play(); } catch(error) { if(generation!==state.generation)return;if(error.name==='NotAllowedError'){clearTimeout(state.stallTimer);$('loading-overlay').hidden=true;status('paused','Press play','Press play to start with sound');}else if(error.name!=='AbortError'){advanceFeed('The player could not start this feed.');} } }
-  function showQuality(){ const level=state.hls?.currentLevel; const info=level>=0?state.hls.levels[level]:null; const height=video.videoHeight||info?.height; $('quality-label').textContent=height?`${height}p`:'—'; }
+  function showQuality(){ const level=state.hls?.currentLevel; const info=level>=0?state.hls.levels[level]:null; const height=video.videoHeight||info?.height; $('quality-label').textContent=height?`${height}p`:'';$('quality-label').hidden=!height; }
   function start(channel, options={}) {
     clearTimeout(state.retryTimer);clearTimeout(state.stallTimer);
     const generation=++state.generation;
@@ -471,7 +494,7 @@
     updatePictureInPictureControl();
     $('idle-slate').hidden=true;$('error-overlay').hidden=true;$('loading-overlay').hidden=false;
     $('loading-text').textContent=options.automatic?`${feedProgress('Trying')}…`:`Tuning in to ${names[channel.id]||channel.name}…`;
-    $('go-live').disabled=true;$('quality-label').textContent='—';
+    $('go-live').disabled=true;$('quality-label').textContent='';$('quality-label').hidden=true;
     $('seek-back').disabled=true;$('seek-forward').disabled=true;
     status('loading','Connecting',feedProgress(options.automatic?'Trying':'Connecting to'));
     armStallTimer(state.startupDelay);
@@ -528,6 +551,7 @@
   document.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.repeat)return;
     if(event.isComposing)return;
+    if(overlayControls()&&document.body.classList.contains('controls-hidden'))showTheaterControls();
     if(window.CharliflixPlayerControls?.isOpen()){if(event.key==='Escape'){event.preventDefault();window.CharliflixPlayerControls.close();}return;}
     if(libraryController?.isOpen()){if(event.key==='Escape'){event.preventDefault();libraryController.close();}return;}
     if(window.CharliflixSettings?.isOpen()){if(event.key==='Escape'){event.preventDefault();window.CharliflixSettings.close();}return;}
@@ -540,8 +564,8 @@
   document.querySelector('.stage').addEventListener('pointermove',showTheaterControls);
   document.querySelector('.stage').addEventListener('pointerdown',showTheaterControls);
   controls.addEventListener('focusin',showTheaterControls);
-  controls.addEventListener('focusout',showTheaterControls);
-  controls.addEventListener('pointerleave',showTheaterControls);
+  controls.addEventListener('focusout',()=>{if(!document.body.classList.contains('controls-hidden'))showTheaterControls();});
+  controls.addEventListener('pointerleave',()=>{if(!document.body.classList.contains('controls-hidden'))showTheaterControls();});
   let nativeFullscreen=false;
   function nativeFullscreenActive() { return typeof video.webkitPresentationMode==='string'?video.webkitPresentationMode==='fullscreen':nativeFullscreen||video.webkitDisplayingFullscreen===true; }
   function updateFullscreenControls() {

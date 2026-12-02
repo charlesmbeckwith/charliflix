@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.17
+
+- Moved hosted Sign out to a full-width red-text button at the bottom of Settings, with failures shown in the same dialog.
+- Moved Search Channels above the independently scrolling channel lists, and added a persistent UI tweaks setting to place it beside playback status instead.
+- Stacked Favorites and Networks at full width on narrow portrait screens. Tightened and top-aligned the player information row, split the Home Screen PiP hint into two lines, and hid unavailable video quality.
+- Added Hide controls in Charliflix fullscreen and theater modes. Touch, pointer movement or keyboard/controller input restores controls. Native iPhone video fullscreen keeps its system controls.
+
 ## 0.3.16
 
 - Replaced font-dependent 15-second seek symbols with matching SVG circular arrows and vector numerals.

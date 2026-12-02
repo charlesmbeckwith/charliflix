@@ -87,8 +87,8 @@ test('sign out handles an expired session and allows retry after a server or net
     await ui.click('sign-out');
     assert.deepEqual(ui.navigations,[]);
     assert.equal(ui.get('sign-out').disabled,false);
-    assert.equal(ui.get('update-result').hidden,false);
-    assert.equal(ui.get('update-message').textContent,'Couldn’t sign out. Try again.');
+    assert.equal(ui.get('update-result').hidden,true,'sign-out errors stay with the Settings action');
+    assert.equal(ui.get('settings-status').textContent,'Couldn’t sign out. Try again.');
     options.logoutResponse={ok:true,status:200};
     await ui.click('sign-out');
     assert.deepEqual(ui.navigations,['/auth/login']);
