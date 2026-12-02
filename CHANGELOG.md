@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.18
+
+- Reserved enough channel-list height on short portrait phones to read a complete card in each stacked pane. Landscape layout is unchanged.
+
 ## 0.3.17
 
 - Moved hosted Sign out to a full-width red-text button at the bottom of Settings, with failures shown in the same dialog.

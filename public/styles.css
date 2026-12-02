@@ -637,3 +637,8 @@ body.android-app[data-playback=playing] .playback-metadata #go-live,body.android
 @media(max-width:380px){.hide-controls-button{padding:7px;width:36px;height:36px}.hide-controls-button>span{display:none}}
 
 .app-shell{padding-bottom:8px}
+
+/* Short portrait phones need enough list height to read an entire channel card. */
+@media(max-width:540px) and (min-height:541px) and (orientation:portrait){
+  .workspace,.android-app .workspace{grid-template-rows:minmax(0,1fr) minmax(290px,32%)}
+}
