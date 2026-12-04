@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.25
+
+- Added an all-user viewing overview to the Umami Access password page, with combined watch time, channel/show rankings, session totals and separate counts for enabled access and recent active viewers. Click a person's name to open their individual stats.
+- Added an Adult Swim controls toggle immediately before Fit when the advanced archive setting is enabled and Adult Swim is selected. Collapse or restore the overlay without changing playback, the selected block or the setting. The choice stays on the device, and the toggle stays beside Fit in the responsive More menu.
+
 ## 0.3.24
 
 - Added persistent personal profiles for generated access passwords. Hosted favorites, watched episodes and viewing stats follow the person across signed-in browsers; replacing a password keeps the profile, and revocation retains its data.

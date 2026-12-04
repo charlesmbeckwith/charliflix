@@ -751,3 +751,5 @@ body.android-app[data-playback=playing] .playback-metadata #go-live,body.android
 #settings-profile-status{color:var(--accent-text);overflow-wrap:anywhere}
 #settings-profile-section button+button{margin-left:8px}
 @media(max-width:540px){.profile-import-actions button{flex:1;min-width:0}#settings-profile-section button{margin:5px 0;width:100%}}
+
+#archive-controls-toggle[aria-expanded="true"] { color:var(--accent); }

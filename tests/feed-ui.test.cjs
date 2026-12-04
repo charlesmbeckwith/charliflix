@@ -1678,7 +1678,7 @@ async function advancedArchivePlayer(options={}) {
   let enabled=options.enabled!==false,callbacks,opened=false,closes=0;
   const snapshots=[];
   const controls={update:snapshot=>snapshots.push(snapshot),isOpen:()=>opened,close(){if(!opened)return false;opened=false;closes++;return true;},destroy(){this.destroyed=true;}};
-  const p=await player([archiveChannel(),channel()],{'channel-room:last-channel':'1054'}, {guide:options.guide,stats:options.stats,history:options.history,
+  const p=await player([archiveChannel(),channel()],{'channel-room:last-channel':'1054',...options.stored}, {guide:options.guide,stats:options.stats,history:options.history,
     settings:{isAdvancedAdultSwimEnabled:()=>enabled,isPictureInPictureEnabled:()=>true,isOpen:()=>false,close(){}},
     archiveUI:{create:value=>{callbacks=value;return controls;}},fetchImpl:options.fetchImpl||((url)=>{
       const match=url.match(/\/blocks\/([a-f0-9]{24})\/playback$/);
@@ -1697,6 +1697,28 @@ test('advanced archive selection is gated and a slow selected recording starts a
   assert.equal(p.snapshots.at(-1).mode,'block');assert.equal(p.snapshots.at(-1).duration,3600);
   p.playing();p.setArchiveEnabled(false);assert.equal(video.paused,false,'hiding optional controls never interrupts playback');
   assert.equal(p.snapshots.at(-1).enabled,false);assert.equal(p.snapshots.at(-1).mode,'block');
+});
+
+test('the archive toolbar toggle hides only the advanced overlay and preserves loaded playback and selection',async()=>{
+  const p=await advancedArchivePlayer(),video=p.get('video'),button=p.get('archive-controls-toggle');
+  assert.equal(button.hidden,false);assert.equal(button.attributes['aria-expanded'],'true');
+  p.archive.onSelectBlock(BLOCK_A);await p.flush();video.duration=4000;video.readyState=1;video.emit('loadedmetadata');p.playing();
+  const src=video.src,requests=p.requests.length,plays=video.playCalls;p.openArchive();
+  p.click('archive-controls-toggle');
+  assert.equal(button.attributes['aria-expanded'],'false');assert.equal(p.snapshots.at(-1).visible,false);assert.equal(p.snapshots.at(-1).enabled,true);
+  assert.equal(p.getArchiveCloses(),1);assert.equal(video.paused,false);assert.equal(video.playCalls,plays);assert.equal(video.src,src);assert.equal(p.requests.length,requests);assert.equal(p.snapshots.at(-1).blockId,BLOCK_A);
+  video.pause();p.click('archive-controls-toggle');assert.equal(p.snapshots.at(-1).visible,true);assert.equal(video.paused,true);assert.equal(p.requests.length,requests);
+  p.setArchiveEnabled(false);assert.equal(button.hidden,true);p.click('archive-controls-toggle');assert.equal(p.snapshots.at(-1).enabled,false);
+  p.setArchiveEnabled(true);assert.equal(button.hidden,false);
+  p.selectChannel('339');assert.equal(button.hidden,true);
+});
+
+test('a collapsed archive overlay stays collapsed across reload and settings changes until explicitly shown',async()=>{
+  const p=await advancedArchivePlayer({stored:{'charliflix:adult-swim-controls-visible:v1':'false'}}),button=p.get('archive-controls-toggle');
+  assert.equal(button.hidden,false);assert.equal(button.attributes['aria-expanded'],'false');assert.equal(p.snapshots.at(-1).visible,false);
+  p.setArchiveEnabled(false);p.setArchiveEnabled(true);assert.equal(p.snapshots.at(-1).visible,false);
+  p.click('archive-controls-toggle');assert.equal(p.snapshots.at(-1).visible,true);assert.equal(p.storage.get('charliflix:adult-swim-controls-visible:v1'),'true');
+  p.click('archive-controls-toggle');assert.equal(p.storage.get('charliflix:adult-swim-controls-visible:v1'),'false');
 });
 
 test('full archive scrubbing spans the trimmed recording, preserves pause and never rejoins the clock automatically',async()=>{

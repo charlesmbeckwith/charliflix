@@ -67,6 +67,11 @@ The People list shows each person's name, passwords and last sign-in. **View
 stats** shows that person's watch time, channel/show rankings, recent days and
 session details. **Replace password** revokes their old passwords while keeping
 the same profile and data. Revoked people remain in the list.
+
+Click a person's name to open their stats on the password access page. Its
+overview combines watch time, channel/show rankings and sessions across profiles.
+People with enabled access and viewers active within the last seven days are
+separate counts; recent activity is not a claim that someone is online now.
 Choose **Revoke** to disable one password without affecting anyone else. Its
 existing sessions fail on their next server request. The hosted player checks
 access every 30 seconds and when the page resumes, detaches the video on an

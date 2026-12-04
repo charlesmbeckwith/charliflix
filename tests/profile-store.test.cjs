@@ -215,6 +215,70 @@ test('admin statistics are bounded summaries without Favorites, history, client 
   assert.ok(body.length<512*1024);const stats=JSON.parse(body).stats;assert.equal(stats.totalWatchMs,1000);assert.equal(stats.sessions.count,1);assert.equal(stats.channels[0].name,'Cartoon Network');assert.equal(stats.shows[0].title,'Friends');
 });
 
+function importOverviewStats(f,issued,time,watchMs){
+  const id=issued.password.profileId,snapshot=f.profiles.get(id),stats=delta(snapshot,time,{watchMs});
+  return f.profiles.sync(id,batch(id,1,[{type:'profile.import',favorites:snapshot.favorites,history:{version:1,items:[]},stats}]));
+}
+test('overview counts recorded activity and retained revoked people without treating empty or signed-in people as online',t=>{
+  const f=fixture(t),recent=f.make('Recent'),twoDays=f.make('Two days'),empty=f.make('Unwatched'),old=f.make('Old'),tenHours=f.make('Ten hours');
+  importOverviewStats(f,recent,f.now(),1000);importOverviewStats(f,twoDays,f.now()-2*86400000,2000);
+  importOverviewStats(f,old,f.now()-8*86400000,3000);importOverviewStats(f,tenHours,f.now()-10*3600000,4000);
+  f.passwords.revoke(twoDays.password.id);f.passwords.revoke(old.password.id);f.passwords.authenticate(empty.value);
+  const overview=f.profiles.overview(f.passwords.list());
+  assert.equal(overview.version,1);assert.equal(overview.asOf,f.now());assert.equal(overview.activityWindowDays,7);
+  assert.deepEqual(overview.people,{total:5,accessEnabled:3,watched:4,active7d:3,active24h:2});
+  assert.equal(overview.totalWatchMs,10000);assert.deepEqual(overview.sessions,{count:4,longestMs:4000});
+  assert.equal(overview.channels[0].watchMs,10000);assert.equal(overview.shows[0].watchMs,10000);
+  assert.deepEqual(overview.topPeople.map(row=>row.id),[tenHours.password.profileId,old.password.profileId,twoDays.password.profileId,recent.password.profileId]);
+  assert.ok(overview.scope.includes('not online presence'));assert.ok(overview.scope.length<=500);
+  const raw=JSON.stringify(overview);for(const field of ['favorites','history','clients','passwords','salt','hash','epoch','seenChannelIds',recent.value])assert.equal(raw.includes(field),false,field);
+});
+test('overview cache invalidates on profile writes, key changes, independent writers and expiry without exposing mutable cached data',t=>{
+  const f=fixture(t),issued=f.make(),id=issued.password.profileId;
+  const first=f.profiles.overview(f.passwords.list());first.people.total=999;f.tick(1000);
+  const cached=f.profiles.overview(f.passwords.list());assert.equal(cached.asOf,first.asOf);assert.equal(cached.people.total,1);
+  const initial=f.profiles.get(id);f.profiles.sync(id,batch(id,1,[{type:'stats.add',epoch:initial.stats.epoch,delta:delta(initial,f.now())}]));
+  assert.equal(f.profiles.overview(f.passwords.list()).totalWatchMs,1000);
+  f.passwords.revoke(issued.password.id);assert.equal(f.profiles.overview(f.passwords.list()).people.accessEnabled,0);
+  f.passwords.replace(id);assert.equal(f.profiles.overview(f.passwords.list()).people.accessEnabled,1);
+  const second=f.make('Second');assert.equal(f.profiles.overview(f.passwords.list()).people.total,2);
+  const independent=createProfiles({directory:f.directory,now:f.now}),snapshot=independent.get(second.password.profileId);
+  independent.sync(snapshot.profile.id,batch(snapshot.profile.id,1,[{type:'stats.add',epoch:snapshot.stats.epoch,delta:delta(snapshot,f.now())}]));
+  const changed=f.profiles.overview(f.passwords.list());assert.equal(changed.totalWatchMs,2000);f.tick(30001);
+  assert.equal(f.profiles.overview(f.passwords.list()).asOf,f.now());
+});
+test('overview keeps latest thirty calendar dates and safely sums large retained totals',t=>{
+  const f=fixture(t),amount=100*366*86400000;
+  for(let person=0;person<2;person++){
+    const issued=f.make(),id=issued.password.profileId,snapshot=f.profiles.get(id),stats=delta(snapshot,f.now(),{watchMs:1000});
+    stats.totalWatchMs=amount;stats.channels[0].watchMs=amount;stats.shows[0].watchMs=amount;stats.sessions={count:1,longestMs:1000};
+    stats.days=Array.from({length:40},(_,index)=>({date:new Date(f.now()-(index+person)*86400000).toISOString().slice(0,10),watchMs:1}));
+    f.profiles.sync(id,batch(id,1,[{type:'profile.import',favorites:snapshot.favorites,history:{version:1,items:[]},stats}]));
+  }
+  const overview=f.profiles.overview(f.passwords.list());assert.equal(overview.totalWatchMs,amount*2);assert.ok(Number.isSafeInteger(overview.totalWatchMs));
+  assert.equal(overview.channels[0].watchMs,amount*2);assert.equal(overview.days.length,30);assert.equal(overview.days.at(-1).date,new Date(f.now()).toISOString().slice(0,10));
+  assert.equal(overview.days.at(-1).watchMs,1);assert.equal(overview.days.at(-2).watchMs,2);
+});
+test('overview fails closed if any retained profile changes to corrupt or missing data after a cached result',t=>{
+  const f=fixture(t),a=f.make(),b=f.make('Other');importOverviewStats(f,a,f.now(),1000);
+  assert.equal(f.profiles.overview(f.passwords.list()).totalWatchMs,1000);
+  const file=path.join(f.directory,b.password.profileId+'.json'),saved=fs.readFileSync(file,'utf8');fs.writeFileSync(file,'{"invalid":true}');
+  assert.throws(()=>f.profiles.overview(f.passwords.list()),error=>error.code==='PROFILE_STORE_UNAVAILABLE'&&error.status===503);
+  fs.unlinkSync(file);assert.throws(()=>f.profiles.overview(f.passwords.list()),error=>error.code==='PROFILE_STORE_UNAVAILABLE');
+  fs.writeFileSync(file,saved,{mode:0o600});assert.equal(f.profiles.overview(f.passwords.list()).totalWatchMs,1000);
+});
+test('overview enforces a global aggregation memory limit instead of returning partial rankings',t=>{
+  const f=fixture(t),issued=f.make(),initial=JSON.parse(fs.readFileSync(path.join(f.directory,issued.password.profileId+'.json'),'utf8'));
+  const catalog={version:1,profiles:[],bindings:[]};
+  for(let person=0;person<20;person++){
+    const id=(person+1).toString(16).padStart(24,'0'),data=JSON.parse(JSON.stringify(initial));
+    data.profileId=id;data.stats={...emptyStats(f.now()),totalWatchMs:2000,sessions:{count:1,longestMs:1},shows:Array.from({length:2000},(_,index)=>{const title=(`Person ${person} Show ${index} `).padEnd(200,'x');return{key:title.toLowerCase(),title,watchMs:1,lastWatchedAt:f.now()};})};
+    catalog.profiles.push({id,label:'Retained person',createdAt:new Date(f.now()).toISOString()});fs.writeFileSync(path.join(f.directory,id+'.json'),JSON.stringify(data),{mode:0o600});
+  }
+  fs.writeFileSync(path.join(f.directory,'catalog.json'),JSON.stringify(catalog),{mode:0o600});
+  assert.throws(()=>f.profiles.overview([]),error=>error.code==='OVERVIEW_DATA_LIMIT'&&error.status===503);
+});
+
 test('POSIX profile files and catalog reject symlinks, hardlinks and public permissions',{skip:process.platform==='win32'},t=>{
   const f=fixture(t),id=f.make().password.profileId,file=path.join(f.directory,id+'.json'),saved=fs.readFileSync(file);
   fs.chmodSync(file,0o644);assert.throws(()=>f.profiles.get(id));fs.chmodSync(file,0o600);
