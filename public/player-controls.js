@@ -18,7 +18,7 @@
     const more = get('player-more'), moreMenu = get('player-more-menu'), items = get('player-more-items');
     const volumeOpen = get('volume-open'), volumeMenu = get('volume-popover'), volume = get('volume-inline');
     const video = get('video'), range = get('volume');
-    const movable = [get('picture-in-picture'), get('fit-screen'), get('theater'), document.querySelector('.feed-control')].filter(Boolean);
+    const movable = [get('picture-in-picture'), get('archive-controls-toggle'), get('fit-screen'), get('theater'), document.querySelector('.feed-control')].filter(Boolean);
     const homes = new Map([...movable, volume].map(element => {
       const marker = document.createComment('control-home'); element.before(marker); return [element, marker];
     }));
@@ -116,7 +116,7 @@
       if (feed) feed.hidden = !window.CharliflixSettings?.isAdvancedEnabled?.();
       // The manual feed selector uses the menu on phones, leaving seek controls in place.
       if (feed && shown(feed) && (window.innerWidth <= 780 || !fits())) move(feed);
-      if (!fits()) { move(get('picture-in-picture')); move(get('fit-screen')); }
+      if (!fits()) { move(get('picture-in-picture')); move(get('archive-controls-toggle')); move(get('fit-screen')); }
       if (!fits()) move(get('theater'));
       if (!fits()) { get('volume-popover-body').append(volume); volumeOpen.hidden = false; }
       row.dataset.compactVolume = String(!volumeOpen.hidden);

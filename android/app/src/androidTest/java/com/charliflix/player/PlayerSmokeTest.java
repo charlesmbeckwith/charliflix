@@ -8,11 +8,13 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.os.ParcelFileDescriptor;
+import android.os.Looper;
 import android.test.InstrumentationTestCase;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
@@ -510,10 +512,12 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
         Instrumentation instrumentation = getInstrumentation();
         Context context = instrumentation.getTargetContext();
         Intent launch = new Intent().setClassName(context.getPackageName(), MainActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        Activity activity = instrumentation.startActivitySync(launch);
-        WebView web = awaitPlayer(activity);
-        JSONObject saved = new JSONObject(new JSONArray("[" + evaluate(web, "JSON.stringify({archive:localStorage.getItem('charliflix:adult-swim-controls:v1'),advanced:localStorage.getItem('charliflix:advanced-settings:v1'),channel:localStorage.getItem('channel-room:last-channel'),theater:localStorage.getItem('channel-room:theater')})") + "]").getString(0));
+        Activity activity = null;
+        JSONObject saved = null;
         try {
+            activity = instrumentation.startActivitySync(launch);
+            WebView web = awaitPlayer(activity);
+            saved = new JSONObject(new JSONArray("[" + evaluate(web, "JSON.stringify({archive:localStorage.getItem('charliflix:adult-swim-controls:v1'),advanced:localStorage.getItem('charliflix:advanced-settings:v1'),channel:localStorage.getItem('channel-room:last-channel'),theater:localStorage.getItem('channel-room:theater')})") + "]").getString(0));
             // A missing archive preference must default off even when generic
             // Advanced is on. Selecting the saved idle channel never tunes it.
             evaluate(web, "localStorage.removeItem('charliflix:adult-swim-controls:v1');localStorage.setItem('charliflix:advanced-settings:v1','true');localStorage.setItem('channel-room:last-channel','1054');localStorage.setItem('channel-room:theater','false');true");
@@ -563,9 +567,12 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
             assertEquals("Settings, recreation and metadata browsing never tune or start media", "true", evaluate(web, "document.getElementById('video').paused&&!document.getElementById('video').getAttribute('src')&&!document.getElementById('video').currentSrc&&!document.getElementById('video').querySelector('source')&&document.getElementById('idle-slate').hidden===false"));
         } finally {
             if (activity != null && !activity.isDestroyed()) {
-                WebView current = awaitPlayer(activity);
-                evaluate(current, restoreStorageScript(saved, "archive", "charliflix:adult-swim-controls:v1") + restoreStorageScript(saved, "advanced", "charliflix:advanced-settings:v1") + restoreStorageScript(saved, "channel", "channel-room:last-channel") + restoreStorageScript(saved, "theater", "channel-room:theater") + "true");
-                finishAndWait(activity);
+                try {
+                    if (saved != null) {
+                        WebView current = awaitPlayer(activity);
+                        evaluate(current, restoreStorageScript(saved, "archive", "charliflix:adult-swim-controls:v1") + restoreStorageScript(saved, "advanced", "charliflix:advanced-settings:v1") + restoreStorageScript(saved, "channel", "channel-room:last-channel") + restoreStorageScript(saved, "theater", "channel-room:theater") + "true");
+                    }
+                } finally { finishAndWait(activity); }
             }
         }
     }
@@ -829,9 +836,25 @@ public final class PlayerSmokeTest extends InstrumentationTestCase {
     private String evaluate(WebView web, String script) throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> value = new AtomicReference<>();
+        StackTraceElement[] caller = new Throwable().getStackTrace();
         getInstrumentation().runOnMainSync(() -> web.evaluateJavascript(script, result -> { value.set(result); done.countDown(); }));
-        assertTrue("WebView script completed", done.await(5, TimeUnit.SECONDS));
+        if (!done.await(5, TimeUnit.SECONDS)) failNativeTimeout("WebView script callback timed out", caller);
         return value.get();
+    }
+
+    private void failNativeTimeout(String reason, StackTraceElement[] caller) {
+        StringBuilder context = new StringBuilder(reason);
+        for (StackTraceElement frame : caller) {
+            if (frame.getClassName().equals(PlayerSmokeTest.class.getName())) context.append(" at ").append(frame.getMethodName()).append(':').append(frame.getLineNumber());
+        }
+        // Method names, line numbers and thread stacks contain no evaluated
+        // scripts, stored preferences, media addresses or credential values.
+        StringBuilder mainStack = new StringBuilder("Android main thread state=").append(Looper.getMainLooper().getThread().getState());
+        StackTraceElement[] frames = Looper.getMainLooper().getThread().getStackTrace();
+        for (int index = 0; index < Math.min(frames.length, 24); index++) mainStack.append("\n  at ").append(frames[index]);
+        Log.e("CharliflixSmoke", context.toString());
+        Log.e("CharliflixSmoke", mainStack.toString());
+        fail(context.toString());
     }
 
     private void saveUiEvidence(Context context, WebView web) throws Exception {

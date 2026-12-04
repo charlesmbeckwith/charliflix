@@ -43,7 +43,7 @@ function fixture(width = 960) {
   add('volume-value', volume, { width: 28 });
   const volumeOpen = button('volume-open', left); volumeOpen.hidden = true;
   const feed = add('feed-control', right, { width: 90 }); feed.className = 'feed-control';
-  for (const id of ['fit-screen', 'theater', 'picture-in-picture']) { const value = button(id, right); value.className = 'view-button'; if (id === 'picture-in-picture') value.hidden = true; }
+  for (const id of ['archive-controls-toggle', 'fit-screen', 'theater', 'picture-in-picture']) { const value = button(id, right); value.className = 'view-button'; if (['picture-in-picture','archive-controls-toggle'].includes(id)) value.hidden = true; }
   const more = button('player-more', right); more.hidden = true; button('fullscreen', right);
   const moreMenu = add('player-more-menu'), items = add('player-more-items', moreMenu); moreMenu.rect.width = 210;
   const volumeMenu = add('volume-popover'), volumeBody = add('volume-popover-body', volumeMenu); volumeMenu.rect.width = 260;
@@ -126,6 +126,19 @@ test('cancel, lost capture, resize, visibility, blur and PiP all clean up an in-
     const p = fixture(); p.pointer('pointerdown', 220); clean(p); p.flushTimers(); p.flushFrames();
     assert.equal(p.controls.isVolumeAdjusting(), false); assert.equal(p.volume.classList.contains('volume-liquid'), false); assert.equal(p.range.capture, null);
     assert.equal(p.inputEvents, 0); assert.equal(p.changedEvents, 0);
+  }
+});
+
+test('archive controls stay directly before Fit in the toolbar or responsive More menu', () => {
+  for (const width of [320,390,960]) {
+    const p=fixture(width),archive=p.nodes.get('archive-controls-toggle'),fit=p.nodes.get('fit-screen');
+    archive.hidden=false;p.controls.refresh();p.flushFrames();
+    assert.equal(archive.parentElement,fit.parentElement);
+    const buttons=archive.parentElement.children.filter(node=>node.button&&!node.hidden);
+    assert.equal(buttons.indexOf(archive)+1,buttons.indexOf(fit));
+    assert.equal(p.row.getBoundingClientRect().height,36);
+    archive.hidden=true;p.controls.refresh();p.flushFrames();assert.equal(archive.hidden,true);
+    p.controls.destroy();
   }
 });
 

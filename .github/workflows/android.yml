@@ -48,8 +48,24 @@ jobs:
       - name: Build x86-64 test edition
         run: python3 android/build.py --debug --abi x86_64
       - name: Boot disposable Android 13 emulator and verify embedded runtime
+        timeout-minutes: 15
         run: |
           set -euo pipefail
+          capture_smoke_diagnostics() {
+            result=$?
+            if [ "$result" -ne 0 ]; then
+              set +e
+              mkdir -p android/app/build/reports/smoke-diagnostics
+              timeout 15 adb logcat -d -v threadtime -t 3000 CharliflixSmoke:I chromium:E AndroidRuntime:E WebView:E '*:S' > android/app/build/reports/smoke-diagnostics/logcat.txt 2>&1
+              timeout 10 adb shell dumpsys webviewupdate > android/app/build/reports/smoke-diagnostics/webview-provider.txt 2>&1
+              timeout 10 adb shell ps -A -o PID,PPID,NAME | grep -E 'webview|sandbox|charliflix|chrome' > android/app/build/reports/smoke-diagnostics/renderer-processes.txt
+              timeout 10 adb shell getprop sys.boot_completed > android/app/build/reports/smoke-diagnostics/boot-completed.txt 2>&1
+            fi
+            return "$result"
+          }
+          trap capture_smoke_diagnostics EXIT
+          trap 'exit 143' TERM
+          trap 'exit 130' INT
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
           export ANDROID_AVD_HOME="$RUNNER_TEMP/charliflix-avd"
@@ -94,7 +110,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Upload Android diagnostics
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Android-diagnostics

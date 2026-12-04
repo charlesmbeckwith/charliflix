@@ -127,3 +127,49 @@ test('revoke or replace during a slow upload prevents the admitted request from 
     }
   });
 });
+
+test('combined overview aggregates retained rows below individual top twenty and refreshes after access and playback changes',async t=>{
+  const f=await fixture(t),people=[];
+  for(let person=0;person<3;person++){
+    const issued=await f.create('Viewer '+person),Cookie=(await f.signIn(issued.value)).Cookie,snapshot=JSON.parse((await f.request('/api/profile',{headers:{Cookie}})).body),time=Date.now();
+    const channels=Array.from({length:20},(_,index)=>({id:`unique-${person}-${index}`,name:`Unique ${person} ${index}`,watchMs:100,sessions:1,lastWatchedAt:time}));channels.push({id:'339',name:'Cartoon Network',watchMs:90,sessions:1,lastWatchedAt:time});
+    const shows=Array.from({length:20},(_,index)=>({key:`viewer ${person} show ${index}`,title:`Viewer ${person} Show ${index}`,watchMs:100,lastWatchedAt:time}));shows.push({key:'friends',title:'Friends',watchMs:90,lastWatchedAt:time});
+    const stats={version:1,epoch:snapshot.stats.epoch,startedAt:time-2090,updatedAt:time,totalWatchMs:2090,channels,shows,days:[{date:new Date(time).toISOString().slice(0,10),watchMs:2090}],seenChannelIds:channels.map(row=>row.id),uniqueChannelsLimited:false,sessions:{count:21,longestMs:100}};
+    assert.equal((await f.request('/api/profile/import',json(envelope(snapshot,1,[{type:'profile.import',favorites:snapshot.favorites,history:{version:1,items:[]},stats}]),{Cookie}))).status,200);
+    const individual=JSON.parse((await f.request(`/api/access/profiles/${snapshot.profile.id}/stats`,{headers:service()})).body).stats;
+    assert.equal(individual.channels.some(row=>row.id==='339'),false);assert.equal(individual.shows.some(row=>row.key==='friends'),false);people.push({issued,Cookie,snapshot});
+  }
+  let response=await f.request('/api/access/overview',{headers:service()}),overview=JSON.parse(response.body);assert.equal(response.status,200);assert.equal(response.headers['cache-control'],'no-store');
+  assert.equal(overview.totalWatchMs,6270);assert.deepEqual(overview.people,{total:3,accessEnabled:3,watched:3,active7d:3,active24h:3});
+  assert.equal(overview.channels[0].id,'339');assert.equal(overview.channels[0].watchMs,270);assert.equal(overview.channels[0].sessions,3);assert.equal(overview.shows[0].key,'friends');assert.equal(overview.shows[0].watchMs,270);
+  assert.equal(overview.channels.length,20);assert.equal(overview.shows.length,20);assert.equal(overview.topPeople.length,3);
+  assert.equal((await f.request(`/api/access/passwords/${people[0].issued.password.id}`,{method:'DELETE',headers:service({Origin:origin})})).status,200);
+  overview=JSON.parse((await f.request('/api/access/overview',{headers:service()})).body);assert.equal(overview.people.accessEnabled,2);assert.equal(overview.totalWatchMs,6270);
+  assert.equal((await f.request(`/api/access/profiles/${people[0].snapshot.profile.id}/password`,json({},service()))).status,201);
+  assert.equal(JSON.parse((await f.request('/api/access/overview',{headers:service()})).body).people.accessEnabled,3);
+  const current=JSON.parse((await f.request('/api/profile',{headers:{Cookie:people[1].Cookie}})).body);
+  assert.equal((await f.request('/api/profile/sync',json(envelope(current,2,[{type:'stats.add',epoch:current.stats.epoch,delta:statsDelta(current)}]),{Cookie:people[1].Cookie}))).status,200);
+  overview=JSON.parse((await f.request('/api/access/overview',{headers:service()})).body);assert.equal(overview.totalWatchMs,7270);
+  const body=JSON.stringify(overview);for(const field of ['favorites','history','clients','passwords','salt','hash','epoch','seenChannelIds',adminToken,people[0].issued.value])assert.equal(body.includes(field),false,field);
+});
+test('overview requires exact independent service authorization, GET, canonical path and no query or request body',async t=>{
+  const f=await fixture(t),issued=await f.create(),guest=(await f.signIn(issued.value)).Cookie,viewer=(await f.signIn()).Cookie;
+  for(const headers of [{},{Cookie:guest},{Cookie:viewer},{Authorization:'Bearer '+viewerPassword}]){
+    const response=await f.request('/api/access/overview',{headers});assert.equal(response.status,401);assert.equal(JSON.parse(response.body).error.code,'ACCESS_ADMIN_REQUIRED');
+  }
+  assert.equal((await f.request('/api/access/overview',{headers:service({Origin:'https://attacker.example'})})).status,403);
+  assert.equal((await f.request('/api/access/overview?profile=any',{headers:service()})).status,400);
+  for(const method of ['POST','PUT','DELETE','HEAD']){const response=await f.request('/api/access/overview',{method,headers:service({Origin:origin})});assert.equal(response.status,405);assert.equal(response.headers.allow,'GET');}
+  assert.equal((await f.request('/api/access/overview',{method:'GET',headers:service({'Content-Length':'2'}),body:'{}'})).status,400);
+  assert.equal((await f.request('/api/access/overview/extra',{headers:service()})).status,404);
+  assert.equal((await f.request('/api/access/overview/../profiles',{headers:service()})).status,400);
+  const disabled=await fixture(t,{profilesEnabled:false});assert.equal((await disabled.request('/api/access/overview',{headers:service()})).status,503);
+});
+test('overview HTTP fails unavailable when any retained profile is corrupt rather than showing partial totals',async t=>{
+  const f=await fixture(t),a=await f.create('Good'),b=await f.create('Other'),Cookie=(await f.signIn(a.value)).Cookie,snapshot=JSON.parse((await f.request('/api/profile',{headers:{Cookie}})).body);
+  assert.equal((await f.request('/api/profile/sync',json(envelope(snapshot,1,[{type:'stats.add',epoch:snapshot.stats.epoch,delta:statsDelta(snapshot)}]),{Cookie}))).status,200);
+  assert.equal(JSON.parse((await f.request('/api/access/overview',{headers:service()})).body).totalWatchMs,1000);
+  fs.writeFileSync(path.join(f.profilesDirectory,b.password.profileId+'.json'),'{"invalid":true}');
+  const response=await f.request('/api/access/overview',{headers:service()});assert.equal(response.status,503);assert.equal(JSON.parse(response.body).error.code,'PROFILE_STORE_UNAVAILABLE');
+  assert.equal(response.body.includes('totalWatchMs'),false);assert.equal(response.body.includes('Good'),false);
+});

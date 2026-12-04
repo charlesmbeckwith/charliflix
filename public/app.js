@@ -204,12 +204,25 @@
   const blockId=value=>typeof value==='string'&&/^[a-f0-9]{24}$/.test(value);
   function manualArchive() { return archivePlayback?.mode==='block'; }
   function advancedArchiveEnabled() { return window.CharliflixSettings?.isAdvancedAdultSwimEnabled?.()===true; }
+  let archiveControlsShown=true;
+  try{archiveControlsShown=personalStorage?.getItem('charliflix:adult-swim-controls-visible:v1')!=='false';}catch{}
+  function setArchiveControlsShown(value){
+    archiveControlsShown=value===true;
+    try{personalStorage?.setItem('charliflix:adult-swim-controls-visible:v1',String(archiveControlsShown));}catch{}
+    archiveUI?.close();updateArchiveControls();
+  }
   function updateArchiveControls() {
-    $('archive-error-browse').hidden=state.selected?.id!=='1054'||!advancedArchiveEnabled();
+    const available=state.selected?.id==='1054'&&advancedArchiveEnabled(),toggle=$('archive-controls-toggle'),changed=toggle.hidden===available;
+    toggle.hidden=!available;
+    toggle.setAttribute('aria-expanded',String(available&&archiveControlsShown));
+    const action=archiveControlsShown?'Hide Adult Swim playback controls':'Show Adult Swim playback controls';
+    toggle.setAttribute('aria-label',action);toggle.title=action;
+    $('archive-error-browse').hidden=!available;
     const duration=archivePlayback?archivePlayback.trimEnd-archivePlayback.trimStart:0;
-    archiveUI?.update({visible:state.selected?.id==='1054',enabled:advancedArchiveEnabled(),mode:manualArchive()?'block':'rotation',
+    archiveUI?.update({visible:state.selected?.id==='1054'&&archiveControlsShown,enabled:advancedArchiveEnabled(),mode:manualArchive()?'block':'rotation',
       blockId:archivePlayback?.blockId||null,title:archivePlayback?.programTitle||'',position:archivePlayback?Math.max(0,Math.min(duration,video.currentTime-archivePlayback.trimStart)):0,duration,
       canSeek:Boolean(archivePlayback&&blockId(archivePlayback.blockId)&&archivePlayback.positioned&&video.readyState>=1&&!video.seeking&&!nativeSuspended&&$('error-overlay').hidden),loading:state.started&&!archivePlayback});
+    if(changed)window.CharliflixPlayerControls?.refresh();
   }
   function paintArchiveProgramme() {
     const programme=manualArchive()?{title:archivePlayback.programTitle}:currentProgrammes['1054']||(archivePlayback?{title:archivePlayback.programTitle}:null);
@@ -243,6 +256,7 @@
   }
   archiveUI=window.CharliflixArchiveUI?.create?.({document,window,fetch,onSelectBlock:chooseArchiveBlock,onSeek:scrubArchive,onNext:nextArchiveBlock,onReturn:returnArchiveRotation})||null;
   window.charliflixArchiveControlsChanged=()=>{archiveUI?.close();updateArchiveControls();};
+  $('archive-controls-toggle').addEventListener('click',()=>{if(state.selected?.id==='1054'&&advancedArchiveEnabled())setArchiveControlsShown(!archiveControlsShown);});
   function resetWatchSample() { watchSample=null;feedMemory?.reset();window.CharliflixHistory?.flush();window.CharliflixStats?.tracker?.reset(); }
   function sampleSuccessfulFeed() {feedMemory?.sample({channelId:state.selected?.id,feedId:state.feed?.id,generation:state.generation,position:video.currentTime,time:Date.now(),playing:state.started&&state.receivedPlayback&&!nativeSuspended&&!video.paused&&!video.seeking&&!video.error&&video.readyState>=2,stalled:document.body.dataset.playback!=='playing'});}
   function sampleViewingStats() {
@@ -715,7 +729,7 @@
   }
   $('start-watching').addEventListener('click',()=>{if(state.selected){nativeSuspended=false;start(state.selected);}});
   $('retry').addEventListener('click',()=>{if(state.selected){nativeSuspended=false;start(state.selected,{feed:state.feed,archiveBlockId:archiveSelection});}});
-  $('archive-error-browse').addEventListener('click',()=>$('archive-browse').click());
+  $('archive-error-browse').addEventListener('click',()=>{if(state.selected?.id!=='1054'||!advancedArchiveEnabled())return;setArchiveControlsShown(true);$('archive-browse').click();});
   $('feed-select').addEventListener('change',event=>chooseFeed(event.target.value));
   $('next-feed').addEventListener('click',()=>{if(!state.selected)return;const feeds=playableFeeds(state.selected);const index=feeds.findIndex(feed=>String(feed.id)===String(state.feed?.id));chooseFeed(feeds[(index+1)%feeds.length]?.id);});
   $('play-toggle').addEventListener('click',()=>{if((!state.started||document.body.dataset.playback==='error')&&state.selected){nativeSuspended=false;start(state.selected,{feed:state.feed,archiveBlockId:archiveSelection});}else if(video.paused)tryPlay(true);else{cancelFullscreenPlaybackResume();archivePlayIntent=false;if(archivePlayback)archivePlayback.awaitingSeek=false;hideLoadingNow();clearTimeout(state.stallTimer);video.pause();if(!state.receivedPlayback)status('paused','Paused','Paused · Press play to resume');}});
