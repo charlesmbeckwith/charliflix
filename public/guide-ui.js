@@ -23,7 +23,7 @@
     const history = options.history || window.CharliflixHistory;
     const locks = window.navigator?.locks;
     let storage;
-    try { storage = window.localStorage; } catch { /* Scheduling reports unavailable below. */ }
+    try { storage = window.CharliflixProfileSync?.storage || window.localStorage; } catch { /* Scheduling reports unavailable below. */ }
     const schedulingAvailable = Boolean(model && locks?.request && storage);
     const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
     const date = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });

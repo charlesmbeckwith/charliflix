@@ -2,7 +2,8 @@
 
 The same player can run behind an HTTPS reverse proxy. Desktop and Android keep
 their local backend defaults. Hosted mode uses a shared viewing password and optional
-individually revocable guest passwords managed through Umami Access. It does not sync browser profiles.
+individually revocable guest passwords managed through Umami Access. Generated
+personal passwords can synchronize favorites, watched history and viewing stats.
 
 ## Coolify
 
@@ -23,6 +24,7 @@ individually revocable guest passwords managed through Umami Access. It does not
    | `CHANNEL_ROOM_SESSION_SECRET` | Independent random signing key, at least 32 characters |
    | `CHANNEL_ROOM_ACCESS_PASSWORDS_FILE` | `/app/data/access-passwords.json` when guest access is enabled |
    | `CHANNEL_ROOM_ACCESS_ADMIN_TOKEN` | Independent random server-only bearer credential for Umami Access; at least 32 characters |
+   | `CHANNEL_ROOM_PROFILES_DIR` | `/app/data/profiles` to enable persistent personal profiles |
 
 4. Retain the same password and session key across deployments. Changing the
    signing key signs everyone out. Rotate both if they have been disclosed.
@@ -35,6 +37,11 @@ individually revocable guest passwords managed through Umami Access. It does not
    `{"version":1,"passwords":[]}`, owner UID 1000 and mode `0600`. The rest of the
    container can remain read-only. An absent or invalid configured file fails
    closed; deployments must never replace it with an empty file.
+   For profiles, also explicitly create the `profiles` directory, UID 1000 and
+   mode `0700`, with `catalog.json` containing
+   `{"version":1,"profiles":[],"bindings":[]}`, UID 1000 and mode `0600`.
+   This is a separate catalog; preserve the version-1 credential file unchanged.
+   Never reinitialize either live store during an update.
 6. For automatic deployment, enable Coolify's automatic deployment setting and
    add a GitHub push webhook using Coolify's manual GitHub webhook URL and its
    generated secret. Keep HTTPS certificate verification enabled. A successful
@@ -56,7 +63,10 @@ Enter a person's name, choose **Generate password**, and copy the generated valu
 to share with that person. It is shown only once and is not saved in browser
 storage. Each person enters their password in Charliflix's ordinary sign-in form.
 
-The access list shows each password's name, creation date and last sign-in.
+The People list shows each person's name, passwords and last sign-in. **View
+stats** shows that person's watch time, channel/show rankings, recent days and
+session details. **Replace password** revokes their old passwords while keeping
+the same profile and data. Revoked people remain in the list.
 Choose **Revoke** to disable one password without affecting anyone else. Its
 existing sessions fail on their next server request. The hosted player checks
 access every 30 seconds and when the page resumes, detaches the video on an
@@ -68,7 +78,7 @@ in secure backups; it is separate from both application releases and media.
 Charliflix viewing passwords and cookies, including the existing shared password,
 never grant management access. The independent management bearer stays only on
 the two servers; the Umami browser never receives it. It is accepted only for
-bounded list/create/revoke routes. Missing token or persistence configuration
+bounded password/profile management routes. Missing token or persistence configuration
 disables management. The shared password remains a general viewing credential;
 revoke individual access by giving each person a generated guest password instead.
 
@@ -86,11 +96,24 @@ backend. They do not record broadcasts on disk. Monitor the server's transfer,
 memory and CPU usage as viewers are added. Upstream availability can differ
 between a residential connection and a VPS.
 
-Favorites, remembered working feeds, Advanced settings, guide schedules, watched history and themes stay in each browser's local storage.
-They are separate from desktop/Android profiles and other browsers. Keeping the
-same HTTPS origin preserves that browser profile across deployments; clearing
-website data removes it. Scheduled switches require the page to stay active;
-iOS can suspend background pages.
+Generated personal passwords identify a stable server profile. Favorites,
+watched history and viewing stats synchronize between that person's hosted
+browsers. The app discloses that the owner can view their stats. Each person,
+including the owner, needs their own generated password for separate data.
+Sharing a personal password shares its profile; the original shared viewing
+password still uses local data.
+
+Existing browser data is imported only after an explicit choice, once into an
+untouched profile. Starting fresh preserves the original local source. Offline
+changes queue durably; retries and concurrent viewing use server-side sequence
+checks and deltas. Clear actions apply across the profile; stale offline changes
+cannot restore data from before a clear. Profile files are private, bounded and
+kept in the persistent volume, separate from application releases.
+
+Desktop/Android remain local. Themes, audio, Advanced settings and successful-feed
+memory remain device preferences. Recent-channel and scheduled-switch data are
+isolated by profile on each browser but do not sync. Scheduled switches require
+the page to stay active; iOS can suspend background pages.
 
 The player supports inline playback, explicit tap-to-play when Safari requires
 it, and Safari's native video fullscreen API. Automated tests cannot establish
@@ -119,6 +142,6 @@ channel/guide responses and actual playback. Confirm logout blocks access to the
 player and media endpoints again. Then test a push and observe its deployment.
 
 Keep the deployment platform's encryption configuration and database backed up
-off-server using a secure restore plan, including the private access-password file
+off-server using a secure restore plan, including the private access-password file and profiles directory
 when enabled. The app has no persistent media volume. Coolify retains deployment history for
 rolling back application code; that does not replace platform backups.

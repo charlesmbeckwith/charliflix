@@ -744,3 +744,10 @@ body.android-app[data-playback=playing] .playback-metadata #go-live,body.android
 #archive-blocks-more[hidden]{display:none!important}
 @media(max-width:540px){.archive-controls{padding:6px 8px;bottom:6px;left:6px;right:6px}.archive-playing{gap:6px}.archive-mode{font-size:8px}.archive-playing-title{font-size:10px}.archive-actions{gap:4px}.archive-actions button{min-height:36px;padding:4px;font-size:9px}.archive-blocks-header{padding:14px}.archive-blocks-header h2{font-size:23px}.archive-blocks-toolbar{padding:0 14px}.archive-blocks-status{padding:0 14px}.archive-blocks-scroll{padding:4px 14px 14px}.archive-block{padding:11px}.theater-mode .archive-controls,.stage:fullscreen .archive-controls{bottom:76px}}
 @media(prefers-reduced-motion:reduce){.archive-controls{transition:none}}
+.profile-import-dialog p{line-height:1.6;color:var(--dim)}
+.profile-connection{z-index:6;background:#0e1419f5}
+.profile-import-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+.profile-import-actions button{min-height:44px;min-width:120px}
+#settings-profile-status{color:var(--accent-text);overflow-wrap:anywhere}
+#settings-profile-section button+button{margin-left:8px}
+@media(max-width:540px){.profile-import-actions button{flex:1;min-width:0}#settings-profile-section button{margin:5px 0;width:100%}}

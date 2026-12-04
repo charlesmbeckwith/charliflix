@@ -4,10 +4,11 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else {
     let storage;
-    try { storage = root.localStorage; } catch { /* Continue with session-only statistics. */ }
-    const store = api.createStore({ storage });
+    try { storage = root.CharliflixProfileSync?.storage || root.localStorage; } catch { /* Continue with session-only statistics. */ }
+    const store = api.createStore({ storage, onCommit: root.CharliflixProfileSync?.statsChanged, onClear: root.CharliflixProfileSync?.statsCleared });
     const tracker = api.createTracker({ store });
     root.CharliflixStats = { ...api, store, tracker };
+    root.CharliflixProfileSync?.attachStats(store, tracker);
     root.addEventListener('storage', event => { if (event.key === api.STORAGE_KEY || event.key === null) store.refresh(); });
     root.addEventListener('pagehide', () => tracker.stop());
   }
@@ -129,6 +130,15 @@
         state = saved || empty(now()); persisted = Boolean(saved); delta = empty(state.startedAt, state.epoch); storageAvailable = Boolean(storage); notify();
         return { ok: true, reset: true };
       }
+      if (options.onCommit) {
+        let commit;try { commit=options.onCommit(serialize(delta)); } catch { return { ok:false, code:'storage' }; }
+        if (commit?.ok===false) return { ok:false, code:'storage' };
+        if (commit?.durable===true) {
+          delta=empty(state.startedAt,state.epoch);lastSavedAt=now();
+          try { storage?.setItem(STORAGE_KEY,JSON.stringify(serialize(state)));storageAvailable=Boolean(storage);persisted=Boolean(storage); } catch { storageAvailable=false; }
+          notify();return {ok:true,queued:true};
+        }
+      }
       const result = write(merge(saved || empty(state.startedAt, state.epoch), delta, now()));
       if (result.ok) notify();
       return result;
@@ -164,8 +174,11 @@
         return { ok: true };
       } catch { storageAvailable = false; return { ok: false, code: 'storage' }; }
     }
-    function clear() { const result = write(empty(now())); if (result.ok) notify(); return result; }
+    function clear() { const next=empty(now());let accepted;try { accepted=options.onClear?.({epoch:state.epoch,nextEpoch:next.epoch}); }catch{return {ok:false,code:'storage'};}if(accepted?.ok===false)return {ok:false,code:'storage'};const result = write(next); if (result.ok) notify(); return result; }
     return { snapshot, getSnapshot: snapshot, summary: snapshot, recordInterval, flush, refresh, clear, getEpoch: () => state.epoch,
+      getData:()=>serialize(state),hasPending:()=>dirty(),
+      hydrate(value,{preservePending=false}={}){try{let next=decode(JSON.stringify(value),now());if(!next)return {ok:false,code:'invalid'};if(preservePending&&dirty()&&delta.epoch===next.epoch){const pending=delta;next=merge(next,pending,now());state=next;delta=pending;try{storage?.setItem(STORAGE_KEY,JSON.stringify(serialize(state)));storageAvailable=Boolean(storage);}catch{storageAvailable=false;}persisted=Boolean(storage);notify();return{ok:true,pending:true};}const result=write(next);if(result.ok)notify();return result;}catch{return {ok:false,code:'invalid'};}},
+      resetStorage(){try{const saved=read();state=saved||empty(now());persisted=Boolean(saved);storageAvailable=Boolean(storage);delta=empty(state.startedAt,state.epoch);lastSavedAt=now();notify();return{ok:true};}catch{state=empty(now());delta=empty(state.startedAt,state.epoch);persisted=false;storageAvailable=false;notify();return{ok:false,code:'storage'};}},
       subscribe(callback) { if (typeof callback !== 'function') return () => {}; listeners.add(callback); return () => listeners.delete(callback); } };
   }
   function createTracker(options = {}) {

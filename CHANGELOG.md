@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.24
+
+- Added persistent personal profiles for generated access passwords. Hosted favorites, watched episodes and viewing stats follow the person across signed-in browsers; replacing a password keeps the profile, and revocation retains its data.
+- Added People and individual viewing stats in Umami Access, including total time, channel/show rankings, recent days and session details. Only the independently authenticated owner can administer access or view other profiles.
+- Added an explicit one-time import choice for existing browser data and a profile sync status in Settings. Offline changes retry durably, concurrent devices merge viewing deltas without counting a retry twice, and clearing history/stats prevents older offline changes from restoring cleared data.
+- Kept native/local installations and the shared viewing password device-local. Themes, audio, technical feed memory and advanced settings remain device preferences; recent channels and scheduled switches are isolated by personal profile on that browser.
+
 ## 0.3.23
 
 - Added individually revocable guest passwords managed through the private Access app on Umami. Charliflix viewing passwords and sessions never grant management privileges.

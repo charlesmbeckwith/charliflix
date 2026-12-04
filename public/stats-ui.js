@@ -66,7 +66,8 @@
     const cancelClear = button('Keep stats', 'stats-cancel-clear');
     const confirmClear = button('Clear viewing stats', 'stats-confirm-clear');
     confirmActions.append(cancelClear, confirmClear);
-    confirmation.append(confirmTitle, node('p', 'stats-note', 'This clears viewing totals on this device and browser. Your watched episode marks are kept.'), confirmActions);
+    const confirmDetail = node('p', 'stats-note', 'This clears viewing totals on this device and browser. Your watched episode marks are kept.');
+    confirmation.append(confirmTitle, confirmDetail, confirmActions);
     const feedback = node('p', 'stats-feedback', '', 'stats-status'); feedback.setAttribute('role', 'status'); feedback.setAttribute('aria-live', 'polite');
     content.append(scope, summary, empty, metrics, channels.element, shows.element, days.element, retention, actions, confirmation, feedback);
     dialog.append(header, content); document.body.append(dialog);
@@ -106,11 +107,15 @@
       }
       for (const element of [metrics, channels.element, shows.element, days.element, retention]) element.hidden = false;
       const totalMs = nonnegative(data.totalWatchMs ?? data.totalMs);
+      const profile = options.profileSync?.getState?.();
+      const synced = profile?.mode === 'profile';
+      scope.textContent = synced ? 'These totals follow your personal profile across signed-in devices. The app owner can view these stats. Show labels depend on available guide information.' : 'These totals belong to this device and browser. Other browsers and apps have separate totals. Show labels depend on available guide information.';
+      confirmDetail.textContent = synced ? 'This clears viewing totals for your profile across signed-in devices. Your watched episode marks are kept.' : 'This clears viewing totals on this device and browser. Your watched episode marks are kept.';
       const sessionCount = Math.floor(nonnegative(data.sessions?.count));
       const channelRows = Array.isArray(data.channels) ? data.channels : [];
       const daily = (Array.isArray(data.days) ? data.days : []).filter(day => /^\d{4}-\d{2}-\d{2}$/.test(day?.date) && watchTime(day) > 0).slice().sort((a, b) => b.date.localeCompare(a.date));
       const since = formatDate(data.startedAt);
-      summary.textContent = `Tracking starts with this update${since ? ` · since ${since}` : ''}. Only video that actually plays adds viewing time; earlier viewing is not included.`;
+      summary.textContent = synced ? `Profile viewing${since ? ` · since ${since}` : ''}. Only video that actually plays adds viewing time; earlier viewing is included only if imported.` : `Tracking starts with this update${since ? ` · since ${since}` : ''}. Only video that actually plays adds viewing time; earlier viewing is not included.`;
       if (data.storageAvailable === false) summary.textContent += ' Storage is unavailable, so these totals may be lost when the app closes.';
       empty.hidden = totalMs > 0;
       empty.textContent = 'No viewing time recorded yet. Start watching a channel to build your stats.';
@@ -127,7 +132,7 @@
       days.note.textContent = daily.length ? (daily.length > 14 ? 'The 14 most recent viewing days.' : '') : 'No daily viewing recorded yet.';
       days.note.hidden = !days.note.textContent;
       const retentionDays = Math.floor(nonnegative(data.retention?.days));
-      retention.textContent = retentionDays ? `Daily detail is kept for up to ${retentionDays} days. Channel and show rankings can be limited as this device’s history grows.` : '';
+      retention.textContent = retentionDays ? `Daily detail is kept for up to ${retentionDays} days. Channel and show rankings can be limited as ${synced ? 'your profile’s' : 'this device’s'} history grows.` : '';
       retention.hidden = !retention.textContent;
       clearButton.disabled = clearing || typeof store?.clear !== 'function' || (!totalMs && !sessionCount && !channelRows.length && !(data.shows?.length));
       confirmClear.disabled = clearing; cancelClear.disabled = clearing;
@@ -169,5 +174,5 @@
   }
 
   if (typeof module === 'object' && module.exports) module.exports = { create, formatDuration };
-  else window.CharliflixStatsUI = create({ document, store: window.CharliflixStats?.store });
+  else window.CharliflixStatsUI = create({ document, store: window.CharliflixStats?.store, profileSync: window.CharliflixProfileSync });
 })();

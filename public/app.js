@@ -6,6 +6,16 @@
   function isReleaseUrl(value) { return typeof value === 'string' && value.startsWith(releasePrefix) && /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(value.slice(releasePrefix.length)); }
   const updateBridge=window.charliflixUpdates||window.chrome?.webview;
   let hostedMode=false;
+  const profileSync=window.CharliflixProfileSync||null,profileUI=window.CharliflixProfileUI||null;
+  let profileRedirecting=false,activeProfileId=null,profileUnsubscribe=null;
+  function profileReady(){return !profileSync||profileSync.getState().ready===true;}
+  async function initializeProfile(hosted){
+    profileUI?.setHosted(hosted);
+    if(!profileSync)return true;
+    await profileSync.initialize({hosted});
+    if(profileSync.getState().ready)return true;
+    return new Promise(resolve=>{let unsubscribe;const changed=value=>{if(value.ready||value.mode==='expired'){unsubscribe?.();resolve(value.ready===true);}};unsubscribe=profileSync.subscribe(changed);changed(profileSync.getState());});
+  }
   const HOSTED_SESSION_PERIOD=30000,HOSTED_SESSION_TIMEOUT=8000;
   let hostedSessionTimer=null,hostedSessionRequest=null,hostedSessionEpoch=0,hostedSessionExpired=false,hostedPageHidden=false;
   function stopHostedSessionChecks() {
@@ -13,9 +23,7 @@
     const request=hostedSessionRequest;hostedSessionRequest=null;
     if(request){clearTimeout(request.timeout);request.controller.abort();request.cancel?.(new Error('Access check cancelled'));}
   }
-  function expireHostedSession() {
-    if(hostedSessionExpired)return;
-    hostedSessionExpired=true;stopHostedSessionChecks();
+  function stopHostedPlayback() {
     // Archive MP4s play directly from Archive.org, so rejecting our API requests
     // alone cannot stop an already loaded recording. Detach that source too.
     state.generation++;state.started=false;state.receivedPlayback=false;state.recoverableStall=false;
@@ -27,6 +35,10 @@
     state.hls?.destroy();state.hls=null;
     archiveUI?.close();window.CharliflixPlayerControls?.close();
     video.pause();video.removeAttribute('src');video.load();
+  }
+  function expireHostedSession() {
+    if(hostedSessionExpired)return;
+    hostedSessionExpired=true;stopHostedSessionChecks();stopHostedPlayback();profileSync?.expire();
     status('paused','Signed out','Your access has ended. Sign in to keep watching.');
     window.location.assign('/auth/login');
   }
@@ -118,17 +130,20 @@
     } catch { $('update-message').textContent = 'Couldn’t check for updates. Try again later.'; }
     finally { button.disabled = false; button.textContent = 'Check for updates'; }
   });
-  fetch('/api/version').then(response => { if (!response.ok) throw new Error('Version unavailable.'); return response.json(); }).then(data => {
+  const versionReady=fetch('/api/version').then(response => { if (!response.ok) throw new Error('Version unavailable.'); return response.json(); }).then(data => {
     if (typeof data.version === 'string' && /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(data.version)) $('app-version').textContent = `v${data.version}`;
-    if(data.hosted===true){hostedMode=true;$('check-updates').hidden=true;$('sign-out').hidden=false;$('update-result').hidden=true;armHostedSessionCheck(true);}
-  }).catch(() => {});
+    return data.hosted===true;
+  }).catch(()=>window.location?.protocol==='https:').then(hosted=>{
+    if(hosted){hostedMode=true;$('check-updates').hidden=true;$('sign-out').hidden=false;$('update-result').hidden=true;armHostedSessionCheck(true);}
+    return initializeProfile(Boolean(hosted));
+  });
   $('sign-out').addEventListener('click',async()=>{
     if(!hostedMode)return;
     const button=$('sign-out');button.disabled=true;
     try {
       const response=await fetch('/auth/logout',{method:'POST',credentials:'same-origin'});
       if(!response.ok&&response.status!==401)throw new Error('Sign-out unavailable');
-      window.location.assign('/auth/login');
+      expireHostedSession();
     } catch {
       button.disabled=false;$('settings-status').textContent='Couldn’t sign out. Try again.';
     }
@@ -136,7 +151,7 @@
   const initials = { '339':'CN', '310':'CC', '317':'FX', '298':'FXX', '303':'AMC', '51':'abc', '52':'CBS', '53':'NBC', '54':'FOX', '210':'PBS', '300':'CW', '1054':'[as]' };
   const names = { '339':'Cartoon Network', '310':'Comedy Central', '317':'FX', '298':'FXX', '303':'AMC', '51':'ABC', '52':'CBS', '53':'NBC', '54':'FOX', '210':'PBS', '300':'CW' };
   const state = { channels:[], selected:null, hls:null, started:false, retries:0, mediaRecoveries:0, generation:0, retryTimer:null, stallTimer:null, muted:false, volume:0.75, feed:null, attemptedFeeds:new Set(), feedChoices:Object.create(null), fallbackFrom:'', startupDelay:35000, receivedPlayback:false, recoverableStall:false, lastTime:0, lastProgressAt:0 };
-  let personalStorage;try{personalStorage=window.localStorage||localStorage;}catch{}
+  let personalStorage;try{personalStorage=profileSync?.storage||window.localStorage||localStorage;}catch{}
   const feedMemory=window.CharliflixLibrary?.createFeedMemory?.({storage:personalStorage});
   let libraryController=null;
   let archivePlayback=null, archiveController=null, archiveTimer=null, archivePlayIntent=true, archiveSelection=null, archiveUI=null;
@@ -601,7 +616,7 @@
     $('welcome-detail').textContent=`${name} is just a click away.`;
     $('start-watching').querySelector('span').textContent=`Watch ${name}`;
     for(const card of document.querySelectorAll('.channel-card')) card.setAttribute('aria-pressed',String(card.dataset.id===channel.id));
-    try{localStorage.setItem('channel-room:last-channel',channel.id);}catch{}
+    try{personalStorage?.setItem('channel-room:last-channel',channel.id);}catch{}
     document.title=`${name} · Charliflix`;
     updateArchiveControls();
   }
@@ -619,7 +634,7 @@
     status('error','Unavailable',state.selected?`${feedLabel()} unavailable · Try another feed or channel`:'Try again in a moment');
     updatePictureInPictureControl();
   }
-  async function tryPlay(userInitiated=false) { if(hostedSessionExpired)return;if(userInitiated)archivePlayIntent=true;if(nativeSuspended&&!userInitiated)return;if(archiveExpired()){nativeSuspended=false;continueArchive();return;}if(nativeSuspended){nativeSuspended=false;state.hls?.startLoad();}const generation=state.generation;
+  async function tryPlay(userInitiated=false) { if(hostedSessionExpired||!profileReady())return;if(userInitiated)archivePlayIntent=true;if(nativeSuspended&&!userInitiated)return;if(archiveExpired()){nativeSuspended=false;continueArchive();return;}if(nativeSuspended){nativeSuspended=false;state.hls?.startLoad();}const generation=state.generation;
     if(userInitiated&&state.receivedPlayback&&!archivePlayback){
       const available=seekRanges();
       if(!available.some(([start,end])=>video.currentTime>=start&&video.currentTime<=end)){
@@ -631,7 +646,7 @@
     if(document.body.dataset.playback==='paused'){state.lastProgressAt=Date.now();armStallTimer(state.selected?.playbackType==='file'?(state.receivedPlayback?playbackDelay():state.startupDelay):35000);}try { await video.play(); } catch(error) { if(generation!==state.generation)return;if(error.name==='NotAllowedError'){clearTimeout(state.stallTimer);hideLoadingNow();status('paused','Press play','Press play to start with sound');}else if(error.name!=='AbortError'){advanceFeed('The player could not start this feed.');} } }
   function showQuality(){ const level=state.hls?.currentLevel; const info=level>=0?state.hls.levels[level]:null; const height=video.videoHeight||info?.height; $('quality-label').textContent=height?`${height}p`:'';$('quality-label').hidden=!height; }
   function start(channel, options={}) {
-    if(hostedSessionExpired)return;
+    if(hostedSessionExpired||!profileReady())return;
     clearTimeout(state.retryTimer);clearTimeout(state.stallTimer);
     const generation=++state.generation;
     clearArchive();
@@ -709,10 +724,11 @@
   $('volume').addEventListener('input',event=>{video.volume=Number(event.target.value)/100;video.muted=video.volume===0;state.volume=video.volume;state.muted=video.muted;saveAudio();updateAudio();});
   $('go-live').addEventListener('click',()=>{if(archivePlayback){returnArchiveRotation();return;}const position=livePosition();if(Number.isFinite(position)){resetWatchSample();video.currentTime=position;state.lastTime=position;state.lastProgressAt=Date.now();}updateSeekControls();tryPlay(true);});
   $('theater').addEventListener('click',()=>setTheater(!theater));
-  window.charliflixBack=()=>{if(window.CharliflixStatsUI?.isOpen())return window.CharliflixStatsUI.close();if(archiveUI?.close())return true;if(window.CharliflixPlayerControls?.close())return true;if(libraryController?.isOpen())return libraryController.close();if(window.CharliflixSettings?.isOpen()){window.CharliflixSettings.close();return true;}if(guideController?.isOpen()){guideController.close();return true;}if(theater){setTheater(false);return true;}return false;};
+  window.charliflixBack=()=>{if(profileUI?.close())return true;if(window.CharliflixStatsUI?.isOpen())return window.CharliflixStatsUI.close();if(archiveUI?.close())return true;if(window.CharliflixPlayerControls?.close())return true;if(libraryController?.isOpen())return libraryController.close();if(window.CharliflixSettings?.isOpen()){window.CharliflixSettings.close();return true;}if(guideController?.isOpen()){guideController.close();return true;}if(theater){setTheater(false);return true;}return false;};
   document.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.repeat)return;
     if(event.isComposing)return;
+    if(profileUI?.isOpen()){if(event.key==='Escape'){event.preventDefault();profileUI.close();}return;}
     if(overlayControls()&&document.body.classList.contains('controls-hidden'))showTheaterControls();
     if(window.CharliflixStatsUI?.isOpen()){if(event.key==='Escape'){event.preventDefault();window.CharliflixStatsUI.close();}return;}
     if(archiveUI?.isOpen()){if(event.key==='Escape'){event.preventDefault();archiveUI.close();}return;}
@@ -928,12 +944,22 @@
     const nativeHandoff=document.hidden===true&&nativeFullscreenActive()&&state.receivedPlayback&&!video.paused;
     if(event?.persisted||pictureInPicture||browserPictureInPictureActive()||nativeHandoff||pipEntryDeadline>Date.now())return;
     clearTimeout(state.retryTimer);
-    clearArchive();archiveUI?.destroy();guideController?.destroy();libraryController?.destroy();state.hls?.destroy();
+    clearArchive();profileSync?.destroy();profileUI?.destroy();profileUnsubscribe?.();archiveUI?.destroy();guideController?.destroy();libraryController?.destroy();state.hls?.destroy();
   });
   try { setTheater(localStorage.getItem('channel-room:theater') === 'true'); } catch {}
   updateAudio();
   updatePictureInPictureControl();
-  fetch('/api/channels').then(response=>{if(!response.ok)throw new Error('The channel list is unavailable.');return response.json();}).then(async data=>{
+  profileUnsubscribe=profileSync?.subscribe(value=>{
+    if(hostedSessionExpired||profileRedirecting)return;
+    if(value.mode==='expired'){expireHostedSession();return;}
+    const switched=value.reason==='identity-changed'||activeProfileId&&value.ready&&value.profile?.id!==activeProfileId;
+    if(value.blocked&&state.started||switched){stopHostedPlayback();window.CharliflixStatsUI?.close();window.CharliflixSettings?.refreshHistory();}
+    if(switched){profileRedirecting=true;guideController?.destroy();libraryController?.destroy();window.location.assign('/');return;}
+    if(value.ready&&value.profile?.id)activeProfileId=value.profile.id;
+  });
+  const channelsReady=fetch('/api/channels').then(response=>{if(!response.ok)throw new Error('The channel list is unavailable.');return response.json();});
+  Promise.all([channelsReady,versionReady]).then(async([data,ready])=>{
+    if(ready===false||hostedSessionExpired)return;
     state.channels=data.channels.filter(channel=>channel.enabled!==false);
     let last='339';try{last=personalStorage?.getItem('channel-room:last-channel')||last;}catch{}
     if(typeof window.CharliflixLibrary?.createController==='function'){

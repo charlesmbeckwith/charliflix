@@ -119,7 +119,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 
   const context = {
     document, Hls, console, URL, AbortController,
-    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, location:{assign:value=>navigations.push(value)}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixAccessUI:options.accessUI, CharliflixArchiveUI:options.archiveUI, CharliflixPlayerControls:options.controls, CharliflixLibrary:options.library, CharliflixHistory:options.history, CharliflixStats:options.stats, CharliflixStatsUI:options.statsUI, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
+    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, location:{protocol:options.protocol||'http:',assign:value=>navigations.push(value)}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixProfileSync:options.profileSync, CharliflixProfileUI:options.profileUI, CharliflixArchiveUI:options.archiveUI, CharliflixPlayerControls:options.controls, CharliflixLibrary:options.library, CharliflixHistory:options.history, CharliflixStats:options.stats, CharliflixStatsUI:options.statsUI, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, init = {}) => {
       requests.push({ url, ...init });
@@ -179,6 +179,71 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 
 function timeRanges(items) { return { length:items.length,start:index=>items[index][0],end:index=>items[index][1] }; }
 
+function profileFixture(initial = {}, initialize) {
+  let current = { mode:'profile',ready:true,blocked:false,requiresImport:false,profile:{id:'a'.repeat(24),label:'Alex'},...initial };
+  const listeners = new Set(), values = new Map();
+  const sync = {
+    storage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)},
+    initialized:[],expired:0,
+    getState:()=>current,
+    subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},
+    async initialize(options){this.initialized.push(options);if(initialize)return initialize(options);return current;},
+    expire(){this.expired++;set({mode:'expired',ready:false,blocked:true,profile:null});},
+    destroy(){this.destroyed=true;},
+  };
+  function set(next){current={...current,...next};for(const callback of [...listeners])callback(current);}
+  return {sync,set,values};
+}
+
+test('profile identity is loaded before channel and favorites initialization or playback',async()=>{
+  let finish;const pending=new Promise(resolve=>{finish=resolve;});
+  const f=profileFixture({mode:'pending',ready:false,blocked:true,profile:null},()=>pending);
+  const p=await player([channel()],{}, {hosted:true,profileSync:f.sync});
+  p.click('start-watching');assert.equal(p.attempts.length,0);assert.equal(p.channelLabels('339').length,0);
+  assert.equal(f.sync.initialized.length,1);assert.equal(f.sync.initialized[0].hosted,true);
+  f.set({mode:'profile',ready:true,blocked:false,profile:{id:'a'.repeat(24),label:'Alex'}});finish(f.sync.getState());await p.flush();
+  p.click('start-watching');assert.equal(p.attempts.length,1);
+  assert.equal(f.values.get('channel-room:last-channel'),'339','last channel uses the profile storage facade');
+  assert.equal(p.storage.has('channel-room:last-channel'),false,'the shared legacy last-channel key stays untouched');
+});
+
+test('first profile import choice blocks playback until explicitly skipped or completed',async()=>{
+  const f=profileFixture({ready:false,blocked:true,requiresImport:true});
+  let opened=true,closes=0;
+  const ui={setHosted(){},isOpen:()=>opened,close(){if(!opened)return false;opened=false;closes++;f.set({ready:true,blocked:false,requiresImport:false});return true;}};
+  const p=await player([channel()],{}, {hosted:true,profileSync:f.sync,profileUI:ui});
+  p.click('start-watching');assert.equal(p.attempts.length,0);
+  p.key('m');assert.equal(p.get('video').muted,false,'profile choice owns keyboard events');
+  assert.equal(p.back(),true);await p.flush();assert.equal(closes,1);
+  p.click('start-watching');assert.equal(p.attempts.length,1);
+});
+
+test('an account change detaches a playing source and reloads before old profile data can be reused',async()=>{
+  const f=profileFixture(),p=await player([channel()],{}, {hosted:true,profileSync:f.sync});
+  p.click('start-watching');const hls=p.current;hls.emit('manifest');p.playing();
+  f.set({mode:'error',ready:false,blocked:true,profile:null,reason:'identity-changed'});
+  assert.equal(hls.destroyed,true);assert.equal(p.get('video').paused,true);assert.equal(p.get('video').src,'');
+  assert.deepEqual(p.navigations,['/']);
+  const attempts=p.attempts.length;p.click('start-watching');p.click('retry');hls.emit('manifest');
+  assert.equal(p.attempts.length,attempts,'a blocked profile cannot tune another stream');
+});
+
+test('an established offline profile keeps playback while a blocked profile cannot start or auto-resume',async()=>{
+  const f=profileFixture(),p=await player([channel()],{}, {hosted:true,profileSync:f.sync});
+  p.click('start-watching');p.current.emit('manifest');p.playing();
+  f.set({status:'offline',ready:true,blocked:false});assert.equal(p.get('video').paused,false);
+  f.set({status:'error',mode:'error',ready:false,blocked:true,profile:null});
+  assert.equal(p.get('video').paused,true);const attempts=p.attempts.length;p.click('play-toggle');assert.equal(p.attempts.length,attempts);
+  assert.deepEqual(p.navigations,[],'a temporary profile issue does not sign out a valid user');
+});
+
+test('hosted logout clears the profile and detaches media before navigating exactly once',async()=>{
+  const f=profileFixture(),p=await player([channel()],{}, {hosted:true,profileSync:f.sync});
+  p.click('start-watching');p.current.emit('manifest');p.playing();await p.click('sign-out');await p.flush();
+  assert.equal(f.sync.expired,1);assert.equal(p.get('video').paused,true);assert.equal(p.get('video').src,'');
+  assert.deepEqual(p.navigations,['/auth/login']);
+});
+
 test('hosted players check access initially and every thirty seconds while local players never poll',async()=>{
   const local=await player();local.elapse(90000);local.emitWindow('pageshow',{persisted:true});local.emitDocument('visibilitychange');await local.flush();
   assert.equal(local.requests.filter(request=>request.url==='/api/access/session').length,0);
@@ -187,6 +252,14 @@ test('hosted players check access initially and every thirty seconds while local
   assert.equal(checks().length,1);assert.equal(checks()[0].credentials,'same-origin');assert.equal(checks()[0].cache,'no-store');
   hosted.elapse(29999);assert.equal(checks().length,1);hosted.elapse(1);await hosted.flush();assert.equal(checks().length,2);
   hosted.elapse(30000);await hosted.flush();assert.equal(checks().length,3);assert.deepEqual(hosted.navigations,[]);
+});
+
+test('an HTTPS version failure retains hosted sign-out and revocation checks for shared viewing',async()=>{
+  const f=profileFixture({mode:'local',profile:null});let checks=0;
+  const p=await player([channel()],{}, {protocol:'https:',profileSync:f.sync,fetchImpl:url=>url==='/api/version'?{ok:false,status:503}:url==='/api/access/session'?{ok:++checks===1,status:checks===1?200:401}:undefined});
+  assert.equal(f.sync.initialized[0].hosted,true);assert.equal(p.get('sign-out').hidden,false);assert.equal(p.get('check-updates').hidden,true);
+  p.click('start-watching');p.current.emit('manifest');p.playing();p.elapse(30000);await p.flush();
+  assert.equal(p.get('video').paused,true);assert.deepEqual(p.navigations,['/auth/login']);
 });
 
 test('revoked hosted access stops a playing direct archive and cannot restart through queued media or UI actions',async()=>{

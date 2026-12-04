@@ -13,7 +13,7 @@
   const text=(value,limit=200)=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,limit):'';
   const unique=(values,limit=500)=>[...new Set(values.filter(validId))].slice(0,limit);
 
-  function createStore({storage,seedIds=[]}={}){
+  function createStore({storage,seedIds=[],onChange}={}){
     let ids=unique(seedIds),problem=false;
     const listeners=new Set();
     function read(){
@@ -30,11 +30,14 @@
       try{current=read()??ids;}catch{return {ok:false,code:'storage'};}
       if(present&&!current.includes(id)&&current.length>=500)return {ok:false,code:'limit'};
       const next=present?unique([...current,id]):current.filter(value=>value!==id);
+      try{if(onChange?.({type:present?'favorite.add':'favorite.remove',id})?.ok===false)return {ok:false,code:'storage'};}catch{return {ok:false,code:'storage'};}
       if(!write(next))return {ok:false,code:'storage'};
       ids=next;notify();return {ok:true,present};
     }
     return {list:()=>ids.slice(),has:id=>ids.includes(id),add:id=>change(id,true),remove:id=>change(id,false),toggle:id=>change(id,!ids.includes(id)),
       refresh(){try{ids=read()??ids;notify();return {ok:true};}catch{return {ok:false,code:'storage'};}},
+      hydrate(value){if(!value||value.version!==1||!Array.isArray(value.ids))return {ok:false,code:'invalid'};const next=unique(value.ids);if(!write(next))return {ok:false,code:'storage'};ids=next;notify();return {ok:true};},
+      resetStorage(){try{ids=read()??[];notify();return{ok:true};}catch{ids=[];notify();return{ok:false,code:'storage'};}},
       subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);},get storageUnavailable(){return problem;}};
   }
 
@@ -105,7 +108,9 @@
     const document=options.document,get=id=>document.getElementById(id),fetcher=options.fetch;
     const clock=options.now||Date.now,delay=options.setTimeout||setTimeout,cancelDelay=options.clearTimeout||clearTimeout;
     const eventTarget=options.eventTarget||(typeof window==='object'?window:null);
-    const store=options.store||createStore({storage:options.storage,seedIds:options.seedIds});
+    const profileSync=options.profileSync||(typeof window==='object'?window.CharliflixProfileSync:null);
+    const store=options.store||createStore({storage:options.storage,seedIds:options.seedIds,onChange:profileSync?.favoriteChanged});
+    profileSync?.attachFavorites(store);
     const registry=new Map(),registeredIds=new Set(),searchRows=new Map(),presses=new Set();
     const dialog=get('channel-search-dialog'),query=get('channel-search-query'),sports=get('channel-search-sports');
     const results=get('channel-search-results'),more=get('channel-search-more'),status=get('channel-search-status');
