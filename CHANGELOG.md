@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.23
+
+- Added individually revocable guest passwords managed through the private Access app on Umami. Charliflix viewing passwords and sessions never grant management privileges.
+- Stored only salted password hashes in a bounded persistent server file. Revocation invalidates that guest's existing sessions on the next request, and a hosted session check stops direct archive playback. Normal deployments preserve access records. A separate server-only bearer credential protects management; the existing shared viewing password remains unchanged.
+- Moved the hosted player to charliflix.com; www and the previous address redirect to the root domain. Favorites, settings and viewing history remain local to each browser and origin.
+
 ## 0.3.22
 
 - Added the separate, persistent **Advanced Adult Swim Playback Controls** setting, off by default. It reveals an archive-only overlay without resizing the video or adding a toolbar row.

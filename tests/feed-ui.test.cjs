@@ -31,6 +31,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
   const documentListeners = {};
   const windowListeners = {};
   const requests = [];
+  const navigations = [];
   let timerId = 0;
   let clock = 100000;
 
@@ -118,11 +119,11 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 
   const context = {
     document, Hls, console, URL, AbortController,
-    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixArchiveUI:options.archiveUI, CharliflixPlayerControls:options.controls, CharliflixLibrary:options.library, CharliflixHistory:options.history, CharliflixStats:options.stats, CharliflixStatsUI:options.statsUI, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
+    window: { Hls, scrollY: 0, innerWidth:720, innerHeight:492, scrollTo() {}, location:{assign:value=>navigations.push(value)}, addEventListener(name,callback) { (windowListeners[name]??=[]).push(callback); }, navigator:options.navigator, matchMedia:options.matchMedia, CharliflixAccessUI:options.accessUI, CharliflixArchiveUI:options.archiveUI, CharliflixPlayerControls:options.controls, CharliflixLibrary:options.library, CharliflixHistory:options.history, CharliflixStats:options.stats, CharliflixStatsUI:options.statsUI, CharliflixSettings:options.settings, ...(options.guide ? { CharliflixGuide: { create(value) { guideOptions = value; return guide; } }, CharliflixGuideModel: {} } : {}) },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, init = {}) => {
       requests.push({ url, ...init });
-      return options.fetchImpl?.(url, init) || { ok: true, json: async () => ({ channels }) };
+      return options.fetchImpl?.(url, init) || (options.hosted&&url==='/api/version'?{ok:true,json:async()=>({version:'0.3.23',hosted:true})}:options.hosted&&url==='/api/access/session'?{ok:true,status:200,json:async()=>({role:'guest',canManageAccess:false})}:{ ok: true, json: async () => ({ channels }) });
     },
     setTimeout: (callback, delay) => { const id = ++timerId; timers.set(id, { callback, deadline: clock + delay }); return id; },
     clearTimeout: id => timers.delete(id),
@@ -147,7 +148,7 @@ async function player(channels = [channel()], stored = {}, options = {}) {
   }
 
   return {
-    get, body, document, storage, timers, elapse, guide, requests,
+    get, body, document, storage, timers, elapse, guide, requests, navigations,
     flush: () => new Promise(setImmediate),
     back: () => context.window.charliflixBack(),
     suspend: () => context.window.charliflixSuspend(),
@@ -177,6 +178,85 @@ async function player(channels = [channel()], stored = {}, options = {}) {
 }
 
 function timeRanges(items) { return { length:items.length,start:index=>items[index][0],end:index=>items[index][1] }; }
+
+test('hosted players check access initially and every thirty seconds while local players never poll',async()=>{
+  const local=await player();local.elapse(90000);local.emitWindow('pageshow',{persisted:true});local.emitDocument('visibilitychange');await local.flush();
+  assert.equal(local.requests.filter(request=>request.url==='/api/access/session').length,0);
+  const hosted=await player([channel()],{}, {hosted:true});
+  const checks=()=>hosted.requests.filter(request=>request.url==='/api/access/session');
+  assert.equal(checks().length,1);assert.equal(checks()[0].credentials,'same-origin');assert.equal(checks()[0].cache,'no-store');
+  hosted.elapse(29999);assert.equal(checks().length,1);hosted.elapse(1);await hosted.flush();assert.equal(checks().length,2);
+  hosted.elapse(30000);await hosted.flush();assert.equal(checks().length,3);assert.deepEqual(hosted.navigations,[]);
+});
+
+test('revoked hosted access stops a playing direct archive and cannot restart through queued media or UI actions',async()=>{
+  let checks=0;
+  const p=await player([archiveChannel()],{}, {hosted:true,fetchImpl:url=>
+    url==='/api/access/session'?{ok:++checks===1,status:checks===1?200:401}:url.endsWith('/playback')?jsonResponse(archiveDescriptor({trimEnd:3620,endsAt:3700000})):undefined});
+  p.click('start-watching');await p.flush();const video=p.get('video');video.duration=4000;video.readyState=1;video.emit('loadedmetadata');p.playing();
+  assert.match(video.src,/archive\.org/);const playCalls=video.playCalls;video.currentTime=75;
+  p.elapse(29999);assert.equal(video.paused,false);p.elapse(1);await p.flush();
+  assert.equal(video.paused,true);assert.equal(video.src,'');assert.deepEqual(p.navigations,['/auth/login']);
+  assert.equal(p.body.dataset.playback,'paused');assert.equal(p.get('state-text').textContent,'Signed out');
+  video.emit('loadedmetadata');video.emit('seeked');video.emit('webkitendfullscreen');video.emit('ended');
+  p.click('play-toggle');p.click('retry');p.click('start-watching');p.emitWindow('pageshow',{persisted:true});p.elapse(180000);await p.flush();
+  assert.equal(video.playCalls,playCalls);assert.equal(video.src,'');assert.equal(p.requests.filter(request=>request.url.endsWith('/playback')).length,1);
+  assert.equal(checks,2,'an expired page never starts another access check or playback request');
+});
+
+test('revocation aborts pending archive metadata and ignores its late response',async()=>{
+  let finishCheck,finishArchive;
+  const check=new Promise(resolve=>{finishCheck=resolve;}),archive=new Promise(resolve=>{finishArchive=resolve;});
+  const p=await player([archiveChannel()],{}, {hosted:true,fetchImpl:url=>url==='/api/access/session'?check:url.endsWith('/playback')?archive:undefined});
+  p.click('start-watching');const request=p.requests.find(item=>item.url.endsWith('/playback'));
+  finishCheck({ok:false,status:401});await p.flush();assert.equal(request.signal.aborted,true);assert.equal(p.get('video').paused,true);
+  finishArchive(jsonResponse(archiveDescriptor()));await p.flush();p.get('video').emit('loadedmetadata');p.get('video').emit('seeked');
+  assert.equal(p.get('video').src,'');assert.equal(p.get('video').playCalls,undefined);assert.deepEqual(p.navigations,['/auth/login']);
+});
+
+test('revocation destroys HLS and cancels reconnect and fullscreen resume continuations',async()=>{
+  let checks=0;
+  const p=await player([channel()],{}, {hosted:true,fetchImpl:url=>url==='/api/access/session'?{ok:++checks===1,status:checks===1?200:401}:undefined});
+  p.click('start-watching');const hls=p.current,video=p.get('video');hls.emit('manifest');p.playing();video.currentTime=31;p.elapse(29000);
+  video.webkitPresentationMode='fullscreen';video.emit('webkitbeginfullscreen');
+  hls.emit('error',{fatal:true,type:'network',details:'fragLoadError'});p.elapse(1000);await p.flush();
+  assert.equal(hls.destroyed,true);assert.equal(video.paused,true);assert.equal(video.src,'');
+  const playCalls=video.playCalls;video.webkitPresentationMode='inline';video.emit('webkitendfullscreen');video.pause();p.elapse(2000);await p.flush();
+  assert.equal(video.playCalls,playCalls);assert.equal(hls.restarts,undefined);assert.equal(p.attempts.length,1);assert.deepEqual(p.navigations,['/auth/login']);
+});
+
+test('network errors and non-401 access failures preserve playing archive media and keep checking',async()=>{
+  let checks=0;
+  const p=await player([archiveChannel()],{}, {hosted:true,fetchImpl:url=>{
+    if(url==='/api/access/session'){checks++;if(checks===2)return Promise.reject(new Error('offline'));return{ok:checks!==3,status:checks===3?503:200};}
+    if(url.endsWith('/playback'))return jsonResponse(archiveDescriptor({trimEnd:3620,endsAt:3700000}));
+  }});
+  p.click('start-watching');await p.flush();const video=p.get('video');video.duration=4000;video.readyState=1;video.emit('loadedmetadata');p.playing();const source=video.src,playCalls=video.playCalls;
+  for(let index=0;index<3;index++){video.currentTime+=30;video.emit('timeupdate');p.elapse(30000);await p.flush();assert.equal(video.paused,false);assert.equal(video.src,source);assert.deepEqual(p.navigations,[]);}
+  assert.equal(checks,4);assert.equal(video.playCalls,playCalls);assert.equal(p.requests.filter(request=>request.url.endsWith('/playback')).length,1);
+});
+
+test('access checks never overlap and a timed-out response cannot later revoke the session',async()=>{
+  let finish;const pending=new Promise(resolve=>{finish=resolve;});let checks=0;
+  const p=await player([channel()],{}, {hosted:true,fetchImpl:url=>url==='/api/access/session'?(++checks===1?pending:{ok:true,status:200}):undefined});
+  const first=p.requests.find(request=>request.url==='/api/access/session');
+  p.emitWindow('pageshow',{persisted:true});p.emitDocument('visibilitychange');await p.flush();assert.equal(checks,1);
+  p.elapse(7999);assert.equal(first.signal.aborted,false);p.elapse(1);await p.flush();assert.equal(first.signal.aborted,true);
+  finish({ok:false,status:401});await p.flush();assert.deepEqual(p.navigations,[]);
+  p.elapse(29999);assert.equal(checks,1);p.elapse(1);await p.flush();assert.equal(checks,2);
+});
+
+test('pagehide cancels access work even for BFCache and pageshow or visible resume re-arms it once',async()=>{
+  const finish=[];
+  const p=await player([channel()],{}, {hosted:true,fetchImpl:url=>url==='/api/access/session'?new Promise(resolve=>finish.push(resolve)):undefined});
+  const first=p.requests.find(request=>request.url==='/api/access/session');p.emitWindow('pagehide',{persisted:true});await p.flush();
+  assert.equal(first.signal.aborted,true);p.elapse(120000);await p.flush();assert.equal(finish.length,1);
+  finish[0]({ok:false,status:401});await p.flush();assert.deepEqual(p.navigations,[]);
+  p.emitWindow('pageshow',{persisted:true});p.document.hidden=false;p.emitDocument('visibilitychange');await p.flush();assert.equal(finish.length,2);
+  finish[1]({ok:true,status:200});await p.flush();p.document.hidden=true;p.emitDocument('visibilitychange');p.document.hidden=false;p.emitDocument('visibilitychange');await p.flush();assert.equal(finish.length,3);
+  const resumed=p.requests.filter(request=>request.url==='/api/access/session').at(-1);p.emitWindow('pagehide',{persisted:false});await p.flush();assert.equal(resumed.signal.aborted,true);
+  p.elapse(60000);assert.equal(finish.length,3);finish[2]({ok:false,status:401});await p.flush();assert.deepEqual(p.navigations,[]);
+});
 
 test('a qualified successful feed starts first while an explicit current selection still overrides it',async()=>{
   const p=await player([channel()],{
