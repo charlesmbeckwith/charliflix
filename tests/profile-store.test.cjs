@@ -7,6 +7,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const {createProfiles,ProfilesError,emptyStats}=require('../lib/profiles.cjs');
 const {createAccessPasswords}=require('../lib/access-passwords.cjs');
+const {createStore:createHistoryStore}=require('../public/watch-history.js');
 
 function fixture(t,{seed=true}={}){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'charliflix-profile-'));
@@ -110,6 +111,50 @@ test('one explicit import preserves legacy totals and intentionally empty Favori
   const imported=f.profiles.sync(id,input);assert.equal(imported.imported,true);assert.equal(imported.importAllowed,false);assert.deepEqual(imported.favorites.ids,[]);assert.equal(imported.stats.totalWatchMs,4000);assert.equal(imported.stats.epoch,initial.stats.epoch);
   assert.equal(f.profiles.sync(id,input).stats.totalWatchMs,4000);
   assert.throws(()=>f.profiles.sync(id,{...input,seq:2}),error=>error.code==='PROFILE_IMPORT_UNAVAILABLE');
+});
+
+function largeHistoryItems(count,now,offset=0,character='h'){
+  const coverage=Array.from({length:128},(_,index)=>[index*7000,index*7000+1000]);
+  return Array.from({length:count},(_,index)=>({title:('Show '+(index+offset)+' ').padEnd(200,character),subtitle:'Episode'.padEnd(300,character),episode:'S1E1',coverage,updatedAt:now-index,watchedAt:now-index}));
+}
+function assertHistoryHydrates(snapshot,now){
+  const serialized=JSON.stringify(snapshot.history);assert.ok(Buffer.byteLength(serialized)<=2*1024*1024);
+  const saved=new Map(),store=createHistoryStore({storage:{getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)},now:()=>now});
+  assert.equal(store.hydrate({version:1,items:snapshot.history.items}).ok,true);
+  assert.equal(store.getData().items.length,snapshot.history.items.length);
+  assert.equal(store.getEntries().length,snapshot.history.items.filter(item=>item.watchedAt!==null).length);
+  assert.ok(store.getData().items.length>0);
+}
+test('large imported ASCII and Unicode histories retain newest episodes within the real browser store limit',t=>{
+  const f=fixture(t);
+  for(const character of ['h','\u754c']){
+    const id=f.make().password.profileId,initial=f.profiles.get(id),items=largeHistoryItems(1000,f.now(),0,character);
+    assert.ok(Buffer.byteLength(JSON.stringify({version:1,items}))>2*1024*1024);
+    const imported=f.profiles.sync(id,batch(id,1,[{type:'profile.import',favorites:initial.favorites,history:{version:1,items:[...items].reverse()},stats:initial.stats}]));
+    assert.ok(imported.history.items.length>0&&imported.history.items.length<items.length);
+    assert.deepEqual(imported.history.items,items.slice(0,imported.history.items.length));assertHistoryHydrates(imported,f.now());
+    const restarted=createProfiles({directory:f.directory,now:f.now}).get(id);assert.deepEqual(restarted.history,imported.history);assertHistoryHydrates(restarted,f.now());
+    const stored=JSON.parse(fs.readFileSync(path.join(f.directory,id+'.json'),'utf8'));assert.ok(Buffer.byteLength(JSON.stringify(stored.history))<=2*1024*1024);
+  }
+});
+test('history merged from multiple devices remains hydratable and trims the oldest records before persistence',t=>{
+  const f=fixture(t),id=f.make().password.profileId,initial=f.profiles.get(id),old=largeHistoryItems(790,f.now()-10000);
+  let snapshot=f.profiles.sync(id,batch(id,1,[{type:'profile.import',favorites:initial.favorites,history:{version:1,items:old},stats:initial.stats}]));
+  const added=largeHistoryItems(30,f.tick(),790);
+  for(let start=0,seq=1;start<added.length;start+=10,seq++){
+    snapshot=f.profiles.sync(id,batch(id,seq,added.slice(start,start+10).map(item=>({type:'history.coverage',epoch:snapshot.history.epoch,baseRevision:snapshot.revision,item})),cid(2)));
+    assertHistoryHydrates(snapshot,f.now());
+  }
+  assert.ok(snapshot.history.items.length<820&&snapshot.history.items.length>30);
+  const titles=new Set(snapshot.history.items.map(item=>item.title));assert.ok(added.every(item=>titles.has(item.title)));assert.equal(titles.has(old.at(-1).title),false);
+  const restarted=createProfiles({directory:f.directory,now:f.now}).get(id);assert.deepEqual(restarted.history,snapshot.history);assertHistoryHydrates(restarted,f.now());
+});
+test('valid oversized history from an earlier server remains readable with newest bounded entries',t=>{
+  const f=fixture(t),id=f.make().password.profileId,file=path.join(f.directory,id+'.json'),data=JSON.parse(fs.readFileSync(file,'utf8'));
+  const items=largeHistoryItems(1000,f.now());data.history.items=[...items].reverse();fs.writeFileSync(file,JSON.stringify(data),{mode:0o600});
+  const snapshot=createProfiles({directory:f.directory,now:f.now}).get(id);assertHistoryHydrates(snapshot,f.now());assert.deepEqual(snapshot.history.items,items.slice(0,snapshot.history.items.length));
+  f.profiles.sync(id,batch(id,1,[{type:'favorite.add',id:'51'}]));
+  assert.ok(Buffer.byteLength(JSON.stringify(JSON.parse(fs.readFileSync(file,'utf8')).history))<=2*1024*1024);
 });
 
 test('replacing a password revokes its old sessions and preserves profile identity, Favorites and stats',t=>{

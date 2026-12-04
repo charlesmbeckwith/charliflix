@@ -280,7 +280,16 @@
       // Until an inflight envelope is acknowledged, a fresh GET could already
       // include its additive stats. Preserve the existing view and retry it.
       try{if(readRaw(activePrefix()+'inflight')){await flush();return clone(state);}}catch{update({status:'error',message:'Couldn’t read saved profile changes. Keep this page open and retry.'});return clone(state);}
-      const current=generation;try{const data=await request('/api/profile');if(current!==generation)return clone(state);if(data?.enabled===false){quarantine('error','Your signed-in profile changed. Reload Charliflix to continue.','identity-changed');return clone(state);}accept(data);if(state.ready&&journal().length)void flush();}
+      const current=generation;try{
+        const data=await request('/api/profile');if(current!==generation)return clone(state);
+        if(data?.enabled===false){quarantine('error','Your signed-in profile changed. Reload Charliflix to continue.','identity-changed');return clone(state);}
+        const identified=validateSnapshot(data);
+        if(identified.profile.id!==state.profile.id){quarantine('error','Your signed-in profile changed. Reload Charliflix to continue.','identity-changed');return clone(state);}
+        // A POST may have started while this GET was awaiting its response.
+        // Do not overlay its possibly committed delta on this new baseline.
+        if(running||readRaw(activePrefix()+'inflight'))return clone(state);
+        accept(identified);if(state.ready&&journal().length)void flush();
+      }
       catch(error){if(current===generation&&state.mode!=='expired')update({status:'offline',message:'Couldn’t refresh your profile. Changes remain saved on this device.'});}finally{armPoll();}return clone(state);
     }
     async function importLocal(){

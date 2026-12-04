@@ -108,7 +108,10 @@ untouched profile. Starting fresh preserves the original local source. Offline
 changes queue durably; retries and concurrent viewing use server-side sequence
 checks and deltas. Clear actions apply across the profile; stale offline changes
 cannot restore data from before a clear. Profile files are private, bounded and
-kept in the persistent volume, separate from application releases.
+kept in the persistent volume, separate from application releases. Watched history
+retains the newest entries, up to 2,000 episodes within a 2 MiB serialized budget,
+so merged histories stay readable by the browser. Original import data is kept
+on its source device.
 
 Desktop/Android remain local. Themes, audio, Advanced settings and successful-feed
 memory remain device preferences. Recent-channel and scheduled-switch data are

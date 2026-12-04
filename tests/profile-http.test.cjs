@@ -90,10 +90,10 @@ test('dedicated import accepts combined legacy data larger than normal sync and 
   const stats={...statsDelta(snapshot,time),totalWatchMs:2000,channels:[{id:'339',name:'Cartoon Network',watchMs:2000,sessions:1,lastWatchedAt:time}],shows:[],days:[{date:new Date(time).toISOString().slice(0,10),watchMs:2000}],sessions:{count:1,longestMs:2000}};
   for(let index=0;index<2000;index++){const title=('Show '+index+' ').padEnd(200,'a');stats.shows.push({key:title.toLowerCase(),title,watchMs:1,lastWatchedAt:time});}
   const coverage=Array.from({length:128},(_,index)=>[index*7000,index*7000+1000]);
-  const history={version:1,items:Array.from({length:900},(_,index)=>({title:('History Show '+index+' ').padEnd(200,'h'),episode:'S1E1',subtitle:('Episode '+index+' ').padEnd(300,'e'),coverage,updatedAt:time,watchedAt:null}))};
+  const history={version:1,items:Array.from({length:600},(_,index)=>({title:('History Show '+index+' ').padEnd(200,'h'),episode:'S1E1',subtitle:('Episode '+index+' ').padEnd(300,'e'),coverage,updatedAt:time,watchedAt:null}))};
   const input=envelope(snapshot,1,[{type:'profile.import',favorites:{version:1,ids:[]},history,stats}]);assert.ok(Buffer.byteLength(JSON.stringify(input))>2*1024*1024);assert.ok(Buffer.byteLength(JSON.stringify(input))<5*1024*1024);
   assert.equal((await f.request('/api/profile/sync',json(input,{Cookie}))).status,413);
-  const response=await f.request('/api/profile/import',json(input,{Cookie}));assert.equal(response.status,200);const imported=JSON.parse(response.body);assert.equal(imported.imported,true);assert.equal(imported.stats.totalWatchMs,2000);assert.equal(imported.history.items.length,900);assert.deepEqual(imported.favorites.ids,[]);
+  const response=await f.request('/api/profile/import',json(input,{Cookie}));assert.equal(response.status,200);const imported=JSON.parse(response.body);assert.equal(imported.imported,true);assert.equal(imported.stats.totalWatchMs,2000);assert.equal(imported.history.items.length,600);assert.deepEqual(imported.favorites.ids,[]);
   const duplicate=await f.request('/api/profile/import',json(input,{Cookie}));assert.equal(duplicate.status,200);assert.equal(JSON.parse(duplicate.body).ack.duplicate,true);
   assert.equal((await f.request('/api/profile/import',json({...input,seq:2},{Cookie}))).status,409);
 });

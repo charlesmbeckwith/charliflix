@@ -104,6 +104,13 @@ test('unacknowledged committed deltas never double-overlay GETs, storage snapsho
   lose=false;await reloaded.controller.retry();assert.equal(reloaded.controller.getState().ready,true);assert.equal(reloaded.stats.snapshot().totalWatchMs,1000);assert.equal(backend.applied,1);
 });
 
+test('a POST started during an awaited GET cannot double-overlay its committed unacknowledged delta',async()=>{
+  const backend=server(),original=backend.fetch,proxy={fetch:async(url,init)=>{const result=await original(url,init);if(init?.method==='POST')throw new Error('response lost after commit');return result;}};
+  const p=client({backend:proxy});await p.initialize();await p.watch();let release;const deferred=new Promise(resolve=>release=resolve);backend.hook=async(url)=>url==='/api/profile'?deferred:null;
+  const pulling=p.controller.pull();await p.settle();await p.controller.flush();assert.equal(backend.profiles.get(A).stats.totalWatchMs,1000);
+  release(response(backend.profiles.get(A)));await pulling;assert.equal(p.stats.snapshot().totalWatchMs,1000);assert.equal(p.controller.getState().pending,1);
+});
+
 test('two tabs share one locked sequence stream and preserve both measured contributions',async()=>{
   const backend=server(),storage=fullStorage(),locks=mutex(),a=client({backend,storage,locks}),b=client({backend,storage,locks});await a.initialize();await b.initialize();
   await a.watch();await b.watch();await Promise.all([a.controller.flush(),b.controller.flush()]);await a.controller.pull();await b.controller.pull();
