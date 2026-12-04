@@ -169,6 +169,12 @@ test('identity broadcast quarantines both personal and shared-viewer tabs immedi
   const sharedBackend=server();sharedBackend.selected=null;const shared=client({backend:sharedBackend,storage:fullStorage(legacyData())});await shared.initialize();assert.equal(shared.history.getEntries().length,1);shared.emit('storage',{key:syncAPI.IDENTITY_KEY,newValue:JSON.stringify({mode:'profile',id:B})});assert.equal(shared.controller.getState().reason,'identity-changed');assert.equal(shared.history.getEntries().length,0);assert.equal(shared.stats.snapshot().totalWatchMs,0);
 });
 
+test('switching away from shared viewing flushes its pending time locally before quarantine',async()=>{
+  const backend=server();backend.selected=null;const p=client({backend,storage:fullStorage(legacyData())});await p.initialize();
+  p.tracker.sample({channelId:'339',position:0,time:START,generation:1,playing:true});p.advance(1000);p.tracker.sample({channelId:'339',position:1,time:START+1000,generation:1,playing:true});assert.equal(p.stats.hasPending(),true);
+  p.emit('storage',{key:syncAPI.IDENTITY_KEY,newValue:JSON.stringify({mode:'profile',id:B})});assert.equal(p.stats.snapshot().totalWatchMs,0);assert.equal(JSON.parse(p.storage.getItem(syncAPI.STATS_KEY)).totalWatchMs,9000);assert.equal(backend.calls.filter(row=>row.method==='POST').length,0);
+});
+
 test('401 clears every captured store while preserving the isolated journal and old legacy data',async()=>{
   const original=legacyData(),p=client({storage:fullStorage(original)});await p.initialize();p.controller.skipImport();p.history.setWatched(episode());await p.watch();p.backend.hook=async(url,init)=>init?.method==='POST'?new Response('',{status:401}):null;
   await p.controller.flush();assert.equal(p.controller.getState().mode,'expired');assert.equal(p.stats.snapshot().totalWatchMs,0);assert.equal(p.history.getEntries().length,0);assert.deepEqual(p.favorites.list(),[]);
