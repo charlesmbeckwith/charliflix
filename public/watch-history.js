@@ -4,9 +4,10 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else {
     let storage;
-    try { storage = root.localStorage; } catch { /* Report unavailable when saving. */ }
-    const store = api.createStore({ storage });
+    try { storage = root.CharliflixProfileSync?.storage || root.localStorage; } catch { /* Report unavailable when saving. */ }
+    const store = api.createStore({ storage, onChange: root.CharliflixProfileSync?.historyChanged });
     root.CharliflixHistory = store;
+    root.CharliflixProfileSync?.attachHistory(store);
     root.addEventListener('storage', event => { if (event.key === api.STORAGE_KEY || event.key === null) store.refresh(); });
     root.addEventListener('pagehide', () => store.flush());
   }
@@ -50,10 +51,8 @@
     let items = new Map(), dirty = false, lastSavedAt = now();
     const clone = item => ({ ...item, coverage: item.coverage.map(range => [...range]) });
     function notify() { for (const listener of listeners) { try { listener(); } catch { /* UI callbacks cannot prevent saving. */ } } }
-    function read() {
+    function parse(raw) {
       const result = new Map();
-      if (!storage) return result;
-      const raw = storage.getItem(STORAGE_KEY);
       if (!raw || raw.length > MAX_BYTES) return result;
       const data = JSON.parse(raw);
       if (!data || data.version !== 1 || !Array.isArray(data.items)) return result;
@@ -66,6 +65,8 @@
       }
       return result;
     }
+    function read() { return parse(storage?.getItem(STORAGE_KEY)); }
+    function change(value) { try { return options.onChange?.(value)?.ok !== false; } catch { return false; } }
     try { items = read(); } catch { /* A damaged or unavailable store starts empty. */ }
     function save(next = items) {
       if (!storage) return { ok: false, code: 'storage' };
@@ -82,6 +83,7 @@
       const info = metadata(programme), key = episodeKey(programme);
       if (!key) return { ok: false, code: 'episode-unidentified' };
       const next = new Map(items);
+      if (!change({ type: watched ? 'history.watched' : 'history.unwatch', item: info })) return { ok: false, code: 'storage' };
       if (watched) next.set(key, { ...info, coverage: [[0, UNITS]], updatedAt: now(), watchedAt: now() });
       else next.delete(key);
       const result = save(next);
@@ -96,6 +98,8 @@
       if (end <= start) return { ok: true, watched: false };
       const coverage = mergeRanges([...(items.get(key)?.coverage || []), [Math.round((start - programme.start) / duration * UNITS), Math.round((end - programme.start) / duration * UNITS)]]);
       const item = { ...metadata(programme), coverage, updatedAt: now(), watchedAt: null };
+      if (covered(coverage) >= UNITS * 0.8) item.watchedAt=now();
+      if (!change({ type: 'history.coverage', item: { ...item, coverage: coverage.map(range => [...range]) } })) return { ok: false, code: 'storage' };
       const next = new Map(items); next.set(key, item);
       if (covered(coverage) >= UNITS * 0.8) {
         item.watchedAt = now();
@@ -111,10 +115,13 @@
       try { items = read(); dirty = false; notify(); return { ok: true }; }
       catch { return { ok: false, code: 'storage' }; }
     }
-    function clear() { const result = save(new Map()); if (result.ok) notify(); return result; }
+    function clear() { if (!change({ type: 'history.clear' })) return { ok: false, code: 'storage' };const result = save(new Map()); if (result.ok) notify(); return result; }
     return {
       episodeKey, canTrack: programme => Boolean(episodeKey(programme)), isWatched, setWatched, recordCoverage, flush, refresh, clear,
       getEntries: () => [...items.values()].filter(item => item.watchedAt != null).sort((a, b) => b.watchedAt - a.watchedAt).map(clone),
+      getData: () => ({ version: 1, items: [...items.values()].map(clone) }),
+      hydrate(value) { try { const next=parse(JSON.stringify(value));const result=save(next);if(result.ok)notify();return result; } catch { return { ok: false, code: 'invalid' }; } },
+      resetStorage(){try{items=read();dirty=false;lastSavedAt=now();notify();return{ok:true};}catch{items=new Map();dirty=false;notify();return{ok:false,code:'storage'};}},
       subscribe(callback) { listeners.add(callback); return () => listeners.delete(callback); },
     };
   }

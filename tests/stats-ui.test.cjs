@@ -26,7 +26,7 @@ function fixture(initial = {}, options = {}) {
   document.body = new Element('body');
   const opener = new Element('button'); opener.id = 'settings-see-stats'; document.body.append(opener); document.activeElement = opener;
   const store = { getSnapshot() { reads++; if (options.readFails) throw new Error('private failure detail'); return structuredClone(snapshot); }, subscribe(callback) { subscriber = callback; return () => { subscriber = null; unsubscribed++; }; }, clear() { clears++; if (options.clearFails) return { ok: false }; snapshot = { ...snapshot, totalWatchMs: 0, channels: [], shows: [], days: [], sessions: { count: 0, longestMs: 0 } }; subscriber?.(); return { ok: true }; } };
-  const ui = create({ document, store: options.noStore ? undefined : store });
+  const ui = create({ document, store: options.noStore ? undefined : store, profileSync: options.profileSync });
   return { document, ui, opener, get: id => nodes.get(id), click: id => nodes.get(id).emit('click'), setSnapshot(value) { snapshot = { ...snapshot, ...structuredClone(value) }; subscriber?.(); }, get snapshot() { return snapshot; }, get clears() { return clears; }, get reads() { return reads; }, get unsubscribed() { return unsubscribed; } };
 }
 
@@ -132,6 +132,16 @@ test('large histories remain bounded to ten rankings and fourteen recent days', 
   assert.equal(p.get('stats-channels').children.length, 10); assert.equal(p.get('stats-shows').children.length, 10);
   assert.equal(p.get('stats-days').children.length, 14); assert.equal(p.get('stats-active-days').textContent, '20');
   assert.match(p.get('stats-retention').textContent, /730 days/);
+});
+
+test('profile stats describe cross-device totals and the clear scope without exposing other profiles', () => {
+  const p = fixture({ totalWatchMs: 6000, sessions: { count: 1, longestMs: 6000 } }, { profileSync: { getState: () => ({ mode: 'profile' }) } });
+  p.ui.open();
+  assert.match(p.get('stats-scope').textContent, /personal profile across signed-in devices/);
+  assert.match(p.get('stats-scope').textContent, /owner can view/);
+  p.click('stats-clear');
+  assert.match(p.get('stats-clear-confirm').textContent, /profile across signed-in devices/);
+  assert.match(p.get('stats-clear-confirm').textContent, /watched episode marks are kept/);
 });
 
 test('duration formatting and legacy field aliases remain safe', () => {
