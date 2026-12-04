@@ -23,6 +23,7 @@ const STATIC_FILES = new Map([
   ['/stats-ui.js', ['public/stats-ui.js', 'text/javascript; charset=utf-8']],
   ['/watch-history.js', ['public/watch-history.js', 'text/javascript; charset=utf-8']],
   ['/settings-ui.js', ['public/settings-ui.js', 'text/javascript; charset=utf-8']],
+  ['/access-ui.js', ['public/access-ui.js', 'text/javascript; charset=utf-8']],
   ['/archive-ui.js', ['public/archive-ui.js', 'text/javascript; charset=utf-8']],
   ['/scroll-text.js', ['public/scroll-text.js', 'text/javascript; charset=utf-8']],
   ['/guide-model.js', ['public/guide-model.js', 'text/javascript; charset=utf-8']],

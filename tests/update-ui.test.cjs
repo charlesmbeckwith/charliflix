@@ -42,13 +42,14 @@ async function interfaceWith(updateResult, nativeBridge, options = {}) {
   const body = get('body');
   const document = { body, getElementById: get, querySelector: get, querySelectorAll: () => [], createElement: () => new Element(), createTextNode: text => ({ textContent: text }), addEventListener() {} };
   vm.runInNewContext(source, {
-    document, Hls, window: { Hls, scrollY: 0, addEventListener() {}, scrollTo() {}, location: { assign: value => navigations.push(value) }, chrome: nativeBridge ? { webview: nativeBridge } : undefined },
+    document, Hls, AbortController, window: { Hls, scrollY: 0, addEventListener() {}, scrollTo() {}, location: { assign: value => navigations.push(value) }, chrome: nativeBridge ? { webview: nativeBridge } : undefined },
     localStorage: { getItem() { return null; }, setItem() {} },
     setTimeout() { return 1; }, clearTimeout() {}, console,
     fetch: async (url, init = {}) => {
       requests.push(url);
       requestDetails.push({ url, ...init });
       if (url === '/api/version') return { ok: true, json: async () => ({ version: '0.2.0', ...options.version }) };
+      if (url === '/api/access/session') return { ok: true, status: 200, json: async () => ({ role: 'owner', canManageAccess: true }) };
       if (url === '/api/channels') return { ok: true, json: async () => ({ channels: [{ id: '339', name: 'Cartoon Network' }] }) };
       if (url === '/auth/logout') {
         if (options.logoutResponse instanceof Error) throw options.logoutResponse;

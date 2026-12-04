@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.23
+
+- Added owner-only Settings → Manage access for creating named guest passwords, copying each new password once, and revoking individual access. Guest passwords cannot manage other people's access.
+- Stored only salted password hashes in a bounded persistent server file. Revocation invalidates that guest's existing sessions on the next request; normal deployments preserve access records. The owner password remains separate and unchanged.
+- Moved the hosted player to charliflix.com; www and the previous address redirect to the root domain. Favorites, settings and viewing history remain local to each browser and origin.
+
 ## 0.3.22
 
 - Added the separate, persistent **Advanced Adult Swim Playback Controls** setting, off by default. It reveals an archive-only overlay without resizing the video or adding a toolbar row.

@@ -744,3 +744,45 @@ body.android-app[data-playback=playing] .playback-metadata #go-live,body.android
 #archive-blocks-more[hidden]{display:none!important}
 @media(max-width:540px){.archive-controls{padding:6px 8px;bottom:6px;left:6px;right:6px}.archive-playing{gap:6px}.archive-mode{font-size:8px}.archive-playing-title{font-size:10px}.archive-actions{gap:4px}.archive-actions button{min-height:36px;padding:4px;font-size:9px}.archive-blocks-header{padding:14px}.archive-blocks-header h2{font-size:23px}.archive-blocks-toolbar{padding:0 14px}.archive-blocks-status{padding:0 14px}.archive-blocks-scroll{padding:4px 14px 14px}.archive-block{padding:11px}.theater-mode .archive-controls,.stage:fullscreen .archive-controls{bottom:76px}}
 @media(prefers-reduced-motion:reduce){.archive-controls{transition:none}}
+
+/* Hosted owner controls live in their own modal; they never resize playback. */
+.access-dialog{width:min(620px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;padding:0;border:1px solid var(--accent-border);border-radius:14px;background:var(--bg);color:var(--text);box-shadow:0 25px 100px #000b;overflow:hidden}
+.access-dialog[open]{display:flex;flex-direction:column}
+.access-dialog::backdrop{background:#03070cba;backdrop-filter:blur(5px)}
+.access-dialog [hidden],#settings-access-section[hidden]{display:none!important}
+.access-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 24px 16px;border-bottom:1px solid var(--line);flex:none;min-width:0}
+.access-header>div{min-width:0}.access-header>.icon-button{flex:none}
+.access-header .eyebrow{font-size:9px;margin-bottom:5px}
+.access-header h2{margin:0;font-size:25px;font-weight:550;letter-spacing:-.6px;overflow-wrap:anywhere}
+.access-content{min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px 24px 24px;scrollbar-width:thin;scrollbar-color:var(--accent-border) transparent}
+.access-note,.access-owner-note{font-size:12px;color:var(--dim);line-height:1.65;margin:0 0 16px}
+.access-create-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 10px;margin:20px 0 0;min-width:0}
+.access-create-form>label{grid-column:1/-1;font-size:13px;font-weight:550}
+#access-label{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--accent-border);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:14px}
+.access-create-form>.primary-button{min-height:44px;white-space:normal;font-size:12px;padding:10px 14px;line-height:1.3}
+.access-create-form :disabled,.access-dialog button:disabled{opacity:.55;cursor:default}
+.access-created{margin-top:18px;padding:16px;border:1px solid var(--accent-border);border-radius:10px;background:var(--accent-panel);min-width:0}
+.access-created h3,.access-guest-section h3,.access-revoke-confirm h3{margin:0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.access-created>p{margin:7px 0 12px;font-size:12px;line-height:1.6;color:var(--accent-text)}
+#access-created-value{box-sizing:border-box;display:block;width:100%;min-width:0;resize:none;padding:12px;border:1px solid var(--accent-border);border-radius:7px;background:var(--bg);color:var(--text);font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere;word-break:break-all;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+#access-created-value:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.access-created-actions,.access-confirm-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:12px}
+.access-text-button{min-height:38px;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:var(--accent);font:inherit;font-size:12px;line-height:1.4}
+.access-text-button:hover{background:var(--accent-panel-hover)}
+.access-status{margin:14px 0 0;font-size:12px;line-height:1.65;color:var(--accent-text);overflow-wrap:anywhere}
+.access-status:empty{display:none}
+.access-guest-section{margin-top:24px;padding-top:17px;border-top:1px solid var(--line);min-width:0}
+.access-list-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:5px}
+.access-list-heading h3{min-width:0}.access-list-heading>button{flex:none}
+.access-passwords{list-style:none;padding:0;margin:0;display:grid;gap:9px;min-width:0}
+.access-password{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:13px 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.access-password-details{min-width:0}.access-password-name{display:block;font-size:13px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
+.access-password-meta{display:block;font-size:11px;line-height:1.6;color:var(--dim);margin-top:4px;overflow-wrap:anywhere}
+.access-revoke,.access-danger-button{min-height:38px;flex:none;padding:8px 11px;border:1px solid #e88f8f55;border-radius:7px;background:transparent;color:#ff9c9c;font:inherit;font-size:12px;font-weight:550;line-height:1.4}
+.access-revoke:hover,.access-danger-button:hover{background:#e4666614}
+.access-revoke-confirm{margin-top:17px;padding:16px;border:1px solid #e88f8f55;border-radius:9px;background:#e4666608;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.access-revoke-confirm p{font-size:12px;line-height:1.65;color:var(--dim);overflow-wrap:anywhere;margin:9px 0 0}
+.access-revoke-confirm strong{color:var(--text);font-weight:550}
+.access-owner-note{margin:20px 0 0;font-size:11px}
+@media(max-width:540px){.access-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}.access-header{padding:calc(16px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 13px max(16px,env(safe-area-inset-left))}.access-header h2{font-size:24px}.access-content{padding:17px max(16px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.access-create-form{grid-template-columns:minmax(0,1fr)}.access-create-form>.primary-button{width:100%}.access-password{padding:12px;gap:9px}.access-created{padding:13px}.access-confirm-actions>button{flex:1;min-width:0}.access-created-actions .secondary-button{flex:1}}
+@media(prefers-reduced-motion:reduce){.access-content{scroll-behavior:auto}}

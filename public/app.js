@@ -6,6 +6,54 @@
   function isReleaseUrl(value) { return typeof value === 'string' && value.startsWith(releasePrefix) && /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(value.slice(releasePrefix.length)); }
   const updateBridge=window.charliflixUpdates||window.chrome?.webview;
   let hostedMode=false;
+  const accessUI=window.CharliflixAccessUI?.create?.({document,window,fetch})||null;
+  const HOSTED_SESSION_PERIOD=30000,HOSTED_SESSION_TIMEOUT=8000;
+  let hostedSessionTimer=null,hostedSessionRequest=null,hostedSessionEpoch=0,hostedSessionExpired=false,hostedPageHidden=false;
+  function stopHostedSessionChecks() {
+    hostedSessionEpoch++;clearTimeout(hostedSessionTimer);hostedSessionTimer=null;
+    const request=hostedSessionRequest;hostedSessionRequest=null;
+    if(request){clearTimeout(request.timeout);request.controller.abort();request.cancel?.(new Error('Access check cancelled'));}
+  }
+  function expireHostedSession() {
+    if(hostedSessionExpired)return;
+    hostedSessionExpired=true;stopHostedSessionChecks();
+    // Archive MP4s play directly from Archive.org, so rejecting our API requests
+    // alone cannot stop an already loaded recording. Detach that source too.
+    state.generation++;state.started=false;state.receivedPlayback=false;state.recoverableStall=false;
+    nativeSuspended=true;archivePlayIntent=false;cancelFullscreenPlaybackResume();
+    fullscreenPlayback=null;clearFullscreenExitPlayback();
+    clearTimeout(state.retryTimer);clearTimeout(state.stallTimer);clearTimeout(controlsTimer);clearTimeout(seekFeedbackTimer);
+    state.retryTimer=null;state.stallTimer=null;tap=null;pointerStart=null;pipEntryDeadline=0;
+    clearArchive();archiveSelection=null;hideLoadingNow();resetWatchSample();
+    state.hls?.destroy();state.hls=null;
+    accessUI?.setHosted(false);archiveUI?.close();window.CharliflixPlayerControls?.close();
+    video.pause();video.removeAttribute('src');video.load();
+    status('paused','Signed out','Your access has ended. Sign in to keep watching.');
+    window.location.assign('/auth/login');
+  }
+  function armHostedSessionCheck(immediate=false) {
+    clearTimeout(hostedSessionTimer);hostedSessionTimer=null;
+    if(!hostedMode||hostedSessionExpired||hostedPageHidden||hostedSessionRequest)return;
+    if(immediate){void checkHostedSession();return;}
+    hostedSessionTimer=setTimeout(()=>{hostedSessionTimer=null;void checkHostedSession();},HOSTED_SESSION_PERIOD);
+  }
+  async function checkHostedSession() {
+    if(!hostedMode||hostedSessionExpired||hostedPageHidden||hostedSessionRequest)return;
+    const request={controller:new AbortController(),epoch:hostedSessionEpoch,cancel:null,timeout:null};
+    hostedSessionRequest=request;
+    const cancelled=new Promise((_,reject)=>{request.cancel=reject;});
+    request.timeout=setTimeout(()=>{request.controller.abort();request.cancel(new Error('Access check timed out'));},HOSTED_SESSION_TIMEOUT);
+    try {
+      const response=await Promise.race([fetch('/api/access/session',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:request.controller.signal}),cancelled]);
+      if(hostedSessionRequest!==request||request.epoch!==hostedSessionEpoch||hostedPageHidden||hostedSessionExpired)return;
+      // A network failure is not evidence that access was revoked. Only the
+      // server's explicit unauthenticated response ends a playing session.
+      if(response.status===401)expireHostedSession();
+    } catch {} finally {
+      clearTimeout(request.timeout);
+      if(hostedSessionRequest===request){hostedSessionRequest=null;armHostedSessionCheck();}
+    }
+  }
   let nativeUpdateMode=false;
   let nativeUpdateReady=false;
   function receiveUpdate(event) {
@@ -73,7 +121,7 @@
   });
   fetch('/api/version').then(response => { if (!response.ok) throw new Error('Version unavailable.'); return response.json(); }).then(data => {
     if (typeof data.version === 'string' && /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(data.version)) $('app-version').textContent = `v${data.version}`;
-    if(data.hosted===true){hostedMode=true;$('check-updates').hidden=true;$('sign-out').hidden=false;$('update-result').hidden=true;}
+    if(data.hosted===true){hostedMode=true;accessUI?.setHosted(true);$('check-updates').hidden=true;$('sign-out').hidden=false;$('update-result').hidden=true;armHostedSessionCheck(true);}
   }).catch(() => {});
   $('sign-out').addEventListener('click',async()=>{
     if(!hostedMode)return;
@@ -215,7 +263,7 @@
   window.charliflixSetPictureInPicture=(enabled,options={})=>{
     pictureInPicture=enabled===true;
     webPictureInPicture=pictureInPicture&&options.native===false;
-    if(pictureInPicture){archiveUI?.close();window.CharliflixStatsUI?.close();window.CharliflixPlayerControls?.close();window.CharliflixSettings?.close();libraryController?.closeAll();for(let i=0;i<2&&guideController?.isOpen();i++)guideController.close();}
+    if(pictureInPicture){accessUI?.close();archiveUI?.close();window.CharliflixStatsUI?.close();window.CharliflixPlayerControls?.close();window.CharliflixSettings?.close();libraryController?.closeAll();for(let i=0;i<2&&guideController?.isOpen();i++)guideController.close();}
     document.body.classList.toggle('picture-in-picture',pictureInPicture&&!webPictureInPicture);
     document.body.classList.toggle('web-picture-in-picture',webPictureInPicture);
     if(!pictureInPicture)window.CharliflixScrollText?.refresh();
@@ -572,7 +620,7 @@
     status('error','Unavailable',state.selected?`${feedLabel()} unavailable · Try another feed or channel`:'Try again in a moment');
     updatePictureInPictureControl();
   }
-  async function tryPlay(userInitiated=false) { if(userInitiated)archivePlayIntent=true;if(nativeSuspended&&!userInitiated)return;if(archiveExpired()){nativeSuspended=false;continueArchive();return;}if(nativeSuspended){nativeSuspended=false;state.hls?.startLoad();}const generation=state.generation;
+  async function tryPlay(userInitiated=false) { if(hostedSessionExpired)return;if(userInitiated)archivePlayIntent=true;if(nativeSuspended&&!userInitiated)return;if(archiveExpired()){nativeSuspended=false;continueArchive();return;}if(nativeSuspended){nativeSuspended=false;state.hls?.startLoad();}const generation=state.generation;
     if(userInitiated&&state.receivedPlayback&&!archivePlayback){
       const available=seekRanges();
       if(!available.some(([start,end])=>video.currentTime>=start&&video.currentTime<=end)){
@@ -584,6 +632,7 @@
     if(document.body.dataset.playback==='paused'){state.lastProgressAt=Date.now();armStallTimer(state.selected?.playbackType==='file'?(state.receivedPlayback?playbackDelay():state.startupDelay):35000);}try { await video.play(); } catch(error) { if(generation!==state.generation)return;if(error.name==='NotAllowedError'){clearTimeout(state.stallTimer);hideLoadingNow();status('paused','Press play','Press play to start with sound');}else if(error.name!=='AbortError'){advanceFeed('The player could not start this feed.');} } }
   function showQuality(){ const level=state.hls?.currentLevel; const info=level>=0?state.hls.levels[level]:null; const height=video.videoHeight||info?.height; $('quality-label').textContent=height?`${height}p`:'';$('quality-label').hidden=!height; }
   function start(channel, options={}) {
+    if(hostedSessionExpired)return;
     clearTimeout(state.retryTimer);clearTimeout(state.stallTimer);
     const generation=++state.generation;
     clearArchive();
@@ -661,11 +710,12 @@
   $('volume').addEventListener('input',event=>{video.volume=Number(event.target.value)/100;video.muted=video.volume===0;state.volume=video.volume;state.muted=video.muted;saveAudio();updateAudio();});
   $('go-live').addEventListener('click',()=>{if(archivePlayback){returnArchiveRotation();return;}const position=livePosition();if(Number.isFinite(position)){resetWatchSample();video.currentTime=position;state.lastTime=position;state.lastProgressAt=Date.now();}updateSeekControls();tryPlay(true);});
   $('theater').addEventListener('click',()=>setTheater(!theater));
-  window.charliflixBack=()=>{if(window.CharliflixStatsUI?.isOpen())return window.CharliflixStatsUI.close();if(archiveUI?.close())return true;if(window.CharliflixPlayerControls?.close())return true;if(libraryController?.isOpen())return libraryController.close();if(window.CharliflixSettings?.isOpen()){window.CharliflixSettings.close();return true;}if(guideController?.isOpen()){guideController.close();return true;}if(theater){setTheater(false);return true;}return false;};
+  window.charliflixBack=()=>{if(accessUI?.close())return true;if(window.CharliflixStatsUI?.isOpen())return window.CharliflixStatsUI.close();if(archiveUI?.close())return true;if(window.CharliflixPlayerControls?.close())return true;if(libraryController?.isOpen())return libraryController.close();if(window.CharliflixSettings?.isOpen()){window.CharliflixSettings.close();return true;}if(guideController?.isOpen()){guideController.close();return true;}if(theater){setTheater(false);return true;}return false;};
   document.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.repeat)return;
     if(event.isComposing)return;
     if(overlayControls()&&document.body.classList.contains('controls-hidden'))showTheaterControls();
+    if(accessUI?.isOpen()){if(event.key==='Escape'){event.preventDefault();accessUI.close();}return;}
     if(window.CharliflixStatsUI?.isOpen()){if(event.key==='Escape'){event.preventDefault();window.CharliflixStatsUI.close();}return;}
     if(archiveUI?.isOpen()){if(event.key==='Escape'){event.preventDefault();archiveUI.close();}return;}
     if(window.CharliflixPlayerControls?.isOpen()){if(event.key==='Escape'){event.preventDefault();window.CharliflixPlayerControls.close();}return;}
@@ -870,14 +920,17 @@
     if(document.hidden!==true&&state.started&&!nativeSuspended&&!video.paused&&$('error-overlay').hidden){armStallTimer(state.receivedPlayback?playbackDelay():state.startupDelay);armArchive();}
   }
   document.addEventListener('visibilitychange',refreshPlaybackLifecycle);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden!==true){hostedPageHidden=false;armHostedSessionCheck(true);}});
   window.addEventListener('pageshow',refreshPlaybackLifecycle);
+  window.addEventListener('pageshow',()=>{hostedPageHidden=false;armHostedSessionCheck(true);});
   window.addEventListener('pagehide',event=>{
+    hostedPageHidden=true;stopHostedSessionChecks();
     resetWatchSample();clearTimeout(state.stallTimer);clearTimeout(controlsTimer);clearTimeout(seekFeedbackTimer);
     cancelLoadingTimers();
     const nativeHandoff=document.hidden===true&&nativeFullscreenActive()&&state.receivedPlayback&&!video.paused;
     if(event?.persisted||pictureInPicture||browserPictureInPictureActive()||nativeHandoff||pipEntryDeadline>Date.now())return;
     clearTimeout(state.retryTimer);
-    clearArchive();archiveUI?.destroy();guideController?.destroy();libraryController?.destroy();state.hls?.destroy();
+    clearArchive();accessUI?.destroy();archiveUI?.destroy();guideController?.destroy();libraryController?.destroy();state.hls?.destroy();
   });
   try { setTheater(localStorage.getItem('channel-room:theater') === 'true'); } catch {}
   updateAudio();

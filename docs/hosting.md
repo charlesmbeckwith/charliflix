@@ -1,14 +1,14 @@
 # Hosted web player
 
 The same player can run behind an HTTPS reverse proxy. Desktop and Android keep
-their local backend defaults. Hosted mode uses a shared sign-in password for a
-small group of friends; it is not a multi-user account system.
+their local backend defaults. Hosted mode uses an owner password and optional
+individually revocable guest passwords. It does not sync browser profiles.
 
 ## Coolify
 
 1. Connect this public Git repository, choose the `main` branch, and select the
    Dockerfile build strategy with `/Dockerfile` at the repository root.
-2. Set the application's domain to `https://charliflix.beckwith.sh`, internal
+2. Set the application's domain to `https://charliflix.com`, internal
    port to `8767`, and leave host port mappings empty. Point that hostname's A
    record at the server first.
 3. Add the following runtime environment variables. Do not make the password or
@@ -18,16 +18,22 @@ small group of friends; it is not a multi-user account system.
    |---|---|
    | `CHANNEL_ROOM_HOST` | `0.0.0.0` |
    | `CHANNEL_ROOM_PORT` | `8767` |
-   | `CHANNEL_ROOM_PUBLIC_ORIGIN` | `https://charliflix.beckwith.sh` |
-   | `CHANNEL_ROOM_ACCESS_PASSWORD` | Unique random password, at least 16 characters |
+   | `CHANNEL_ROOM_PUBLIC_ORIGIN` | `https://charliflix.com` |
+   | `CHANNEL_ROOM_ACCESS_PASSWORD` | Private owner password, at least 16 characters |
    | `CHANNEL_ROOM_SESSION_SECRET` | Independent random signing key, at least 32 characters |
+   | `CHANNEL_ROOM_ACCESS_PASSWORDS_FILE` | `/app/data/access-passwords.json` when guest access is enabled |
 
 4. Retain the same password and session key across deployments. Changing the
    signing key signs everyone out. Rotate both if they have been disclosed.
 5. Use the Dockerfile's health check. It sends the configured public Host header
    to the local container's minimal `/api/health` endpoint. An arbitrary Host
    header is rejected. Run the container as its configured nonroot user; it needs
-   no writable volume or public host port.
+   no public host port. To enable guest passwords, bind-mount a private persistent
+   host directory at `/app/data`; make it owned by the container's `node` user
+   (UID 1000), mode `0700`. Explicitly initialize `access-passwords.json` once with
+   `{"version":1,"passwords":[]}`, owner UID 1000 and mode `0600`. The rest of the
+   container can remain read-only. An absent or invalid configured file fails
+   closed; deployments must never replace it with an empty file.
 6. For automatic deployment, enable Coolify's automatic deployment setting and
    add a GitHub push webhook using Coolify's manual GitHub webhook URL and its
    generated secret. Keep HTTPS certificate verification enabled. A successful
@@ -38,6 +44,35 @@ The Docker build context is an allowlist. It excludes native builds, signing
 material, local runtime state, test artifacts, and Git metadata. The official
 Node.js base image is pinned to a reviewed digest; update that digest deliberately
 as part of routine runtime maintenance.
+
+## Individual access passwords
+
+Sign in with the private owner password, then open **Settings → Manage access**.
+Enter a person's name, choose **Generate password**, and copy the generated value
+to share with that person. It is shown only once and is not saved in browser
+storage. Each person enters their password in the ordinary sign-in form.
+
+The access list shows each password's name, creation date and last sign-in.
+Choose **Revoke** to disable one password without affecting anyone else. Its
+existing sessions fail on their next server request. The hosted player checks
+access every 30 seconds and when the page resumes, detaches the video on an
+explicit sign-out response, and returns to sign-in. Temporary network failures
+do not sign out a viewer. Already delivered video and public Archive.org recordings
+cannot be recalled. Keep the persistent hash file
+in secure backups; it is separate from both application releases and media.
+
+Only a fresh owner login can manage access. Sessions from the older shared-password
+release remain view-only until they sign in again. The original shared password
+becomes the owner credential: anyone who already knows it can still sign in as
+owner. If it was previously shared, rotate that environment password before
+handing out new guest passwords. Without the persistence setting, hosted mode
+retains its single-password behavior and hides guest management.
+
+The canonical address is **https://charliflix.com**. Configure **www.charliflix.com**
+and the previous **charliflix.beckwith.sh** address to redirect at the HTTPS proxy
+before reaching the app. The app deliberately accepts only its configured public
+host and origin. A domain change requires a fresh sign-in; browser-local data does
+not automatically transfer between addresses.
 
 ## Playback and saved data
 
@@ -69,7 +104,7 @@ Home Screen web apps and embedded browsers can restrict this capability even
 when the same page works in Safari. An [open WebKit report](https://bugs.webkit.org/show_bug.cgi?id=303885)
 documents that discrepancy. A website cannot override its container's PiP
 restriction. If PiP is unavailable from a Home Screen icon, open
-`https://charliflix.beckwith.sh` directly in Safari. The player does not try to
+`https://charliflix.com` directly in Safari. The player does not try to
 force a new floating window from a background visibility callback.
 
 ## Validation and recovery
@@ -80,6 +115,6 @@ channel/guide responses and actual playback. Confirm logout blocks access to the
 player and media endpoints again. Then test a push and observe its deployment.
 
 Keep the deployment platform's encryption configuration and database backed up
-off-server using a secure restore plan. The app itself has no server-side user
-database or persistent media volume. Coolify retains deployment history for
+off-server using a secure restore plan, including the private access-password file
+when enabled. The app has no persistent media volume. Coolify retains deployment history for
 rolling back application code; that does not replace platform backups.
