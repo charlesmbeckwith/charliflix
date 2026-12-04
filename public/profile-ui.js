@@ -5,7 +5,7 @@
     const section = get('settings-profile-section'), dialog = get('profile-import-dialog');
     if (!section || !dialog || !sync) return Object.freeze({ setHosted() {}, isOpen: () => false, close: () => false, destroy() {} });
     const listeners = [];
-    let hosted = false, busy = false, disposed = false, opener = null;
+    let hosted = false, busy = false, disposed = false, opener = null, importFailed = false;
     const on = (node, type, callback) => { node?.addEventListener(type, callback); listeners.push(() => node?.removeEventListener(type, callback)); };
     const focus = node => { if (node?.isConnected !== false) node?.focus?.({ preventScroll: true }); };
     function hideImport() {
@@ -44,11 +44,12 @@
       get('profile-import-confirm').disabled = busy;
       get('profile-import-skip').disabled = busy;
       if (hosted && state.requiresImport && !dialog.open) showImport();
-      if ((!hosted || !cloud || !state.requiresImport) && !busy) hideImport();
+      if ((!hosted || !cloud || !state.requiresImport && (!importFailed || !state.importAvailable)) && !busy) hideImport();
     }
     function showImport() {
       if (disposed || busy || dialog.open || !sync.getState().importAvailable) return;
       opener = document.activeElement;
+      importFailed = false;
       const name = sync.getState().profile?.label;
       get('profile-import-detail').textContent = `This browser has saved viewing data. ${name ? `Import it into ${name}’s profile,` : 'Import it into your profile,'} or start with a fresh profile.`;
       get('profile-import-status').textContent = '';
@@ -61,8 +62,13 @@
       try {
         const result = await (importing ? sync.importLocal() : sync.skipImport());
         if (result?.ok === false) throw new Error('unavailable');
-        if (!disposed && !sync.getState().requiresImport) { get('profile-import-status').textContent = ''; hideImport(); }
+        const state = sync.getState();
+        if (state.requiresImport || importing && state.importAvailable) {
+          importFailed = true;
+          get('profile-import-status').textContent = state.message || 'Couldn’t finish that choice. Your original saved data has been kept. Try again.';
+        } else if (!disposed) { importFailed = false; get('profile-import-status').textContent = ''; hideImport(); }
       } catch {
+        importFailed = true;
         if (!disposed) get('profile-import-status').textContent = 'Couldn’t finish that choice. Your original saved data has been kept. Try again.';
       } finally { busy = false; paint(); }
     }

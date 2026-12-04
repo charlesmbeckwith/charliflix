@@ -93,6 +93,25 @@ test('failed boot blocks stats and shows retry, while an established offline pro
   assert.match(f.get('settings-profile-status').textContent, /<Guest>.*Offline/);
 });
 
+test('a returned offline state keeps initial and optional imports actionable without a stuck progress message', async () => {
+  for (const requiresImport of [true, false]) {
+    let f;
+    f = fixture({ ready: !requiresImport, requiresImport, importAvailable: true }, { importLocal() {
+      f.set({ status: 'offline', message: 'Couldn’t sync right now. Your saved changes will retry.' });
+      return { requiresImport, importAvailable: true, status: 'offline' };
+    } });
+    f.ui.setHosted(true);
+    if (!requiresImport) await f.click('settings-profile-import');
+    await f.click('profile-import-confirm');
+    assert.equal(f.get('profile-import-dialog').open, true);
+    assert.match(f.get('profile-import-status').textContent, /Couldn’t sync/);
+    assert.equal(f.get('profile-import-confirm').disabled, false);
+    f.set({ ready: true, requiresImport: false, importAvailable: false, status: 'synced' });
+    assert.equal(f.get('profile-import-dialog').open, false);
+    f.ui.destroy();
+  }
+});
+
 test('destroy closes the import prompt and disconnects all interactions', async () => {
   const f = fixture({ ready: false, blocked: true, requiresImport: true, importAvailable: true });
   f.ui.setHosted(true); f.ui.destroy();

@@ -95,6 +95,15 @@ test('lost response retries the identical sequence/body and does not double-coun
   assert.equal(p.backend.profiles.get(A).stats.totalWatchMs,1000);const requests=p.backend.calls.filter(c=>c.method==='POST');assert.ok(requests.length>=2);assert.equal(requests[0].body,requests[1].body);assert.equal(p.backend.applied,1);
 });
 
+test('unacknowledged committed deltas never double-overlay GETs, storage snapshots or reload startup',async()=>{
+  const backend=server(),original=backend.fetch;let lose=true;
+  const proxy={fetch:async(url,init)=>{const result=await original(url,init);if(lose&&init?.method==='POST')throw new Error('response lost after commit');return result;}};
+  const a=client({backend:proxy});await a.initialize();await a.watch();await a.controller.flush();assert.equal(backend.profiles.get(A).stats.totalWatchMs,1000);assert.equal(a.stats.snapshot().totalWatchMs,1000);
+  await a.controller.pull();assert.equal(a.stats.snapshot().totalWatchMs,1000);a.emit('storage',{key:'charliflix:profile:v1:'+A+':snapshot',newValue:JSON.stringify(backend.profiles.get(A))});assert.equal(a.stats.snapshot().totalWatchMs,1000);
+  const reloaded=client({backend:proxy,storage:a.storage});await reloaded.initialize();assert.equal(reloaded.controller.getState().ready,false);assert.equal(reloaded.controller.getState().blocked,true);assert.equal(reloaded.stats.snapshot().totalWatchMs,0,'startup stays quarantined until the exact envelope is acknowledged');
+  lose=false;await reloaded.controller.retry();assert.equal(reloaded.controller.getState().ready,true);assert.equal(reloaded.stats.snapshot().totalWatchMs,1000);assert.equal(backend.applied,1);
+});
+
 test('two tabs share one locked sequence stream and preserve both measured contributions',async()=>{
   const backend=server(),storage=fullStorage(),locks=mutex(),a=client({backend,storage,locks}),b=client({backend,storage,locks});await a.initialize();await b.initialize();
   await a.watch();await b.watch();await Promise.all([a.controller.flush(),b.controller.flush()]);await a.controller.pull();await b.controller.pull();

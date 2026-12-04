@@ -158,7 +158,7 @@
       try{const saved=readRaw(STATS);if(saved&&saved.length<=MAX_BYTES){const value=JSON.parse(saved);if(value.version===1&&integer(value.totalWatchMs)&&value.totalWatchMs>0){stats=value;meaningful=true;}}}catch{}
       return{favorites,history,stats,meaningful};
     }
-    function flushStores(){if(state.mode!=='profile'||applying)return;historyStore?.flush();statsStore?.flush();}
+    function flushStores(){if(!['profile','local'].includes(state.mode)||applying)return;historyStore?.flush();statsStore?.flush();}
     function applyView(){
       if(state.mode!=='profile'||!base)return;
       flushStores();const operations=journal().map(entry=>entry.operation);view=reduce(base,operations,now());
@@ -211,6 +211,16 @@
         const data=await request('/api/profile');if(data?.enabled===false)return finishLocal();
         if(typeof locks?.request!=='function')throw new Error('This browser needs Web Locks support to sync a personal profile. Update your browser and try again.');
         if(!writer)throw new Error('Secure browser storage is unavailable. Update your browser and try again.');
+        const identified=validateSnapshot(data),savedInflight=readRaw(prefix(identified.profile.id)+'inflight');
+        if(savedInflight){
+          // A GET cannot say whether a lost POST response committed. Replaying
+          // that exact envelope must establish the canonical baseline before
+          // any queued additive deltas are overlaid or the player starts.
+          state={...state,mode:'profile',profile:clone(identified.profile),blocked:false,ready:false};writeIdentity({mode:'profile',id:identified.profile.id});
+          await flush();
+          if(state.mode==='profile'&&readRaw(prefix(identified.profile.id)+'inflight'))update({ready:false,blocked:true,status:state.status==='offline'?'offline':'error',reason:state.reason||'unconfirmed-sync',message:state.status==='offline'?'Couldn’t confirm previously saved changes. Retry your profile connection before watching.':state.message});
+          return clone(state);
+        }
         accept(data);if(state.ready&&journal().length)void flush();return clone(state);
       }catch(error){if(state.mode!=='expired')quarantine('error',error.message||'Couldn’t load your profile. Try again.','initialization');update({status:'error'});return clone(state);}
     }
@@ -267,6 +277,9 @@
     }
     async function pull(){
       if(disposed||state.mode!=='profile'||state.blocked)return clone(state);if(running){armPoll();return clone(state);}
+      // Until an inflight envelope is acknowledged, a fresh GET could already
+      // include its additive stats. Preserve the existing view and retry it.
+      try{if(readRaw(activePrefix()+'inflight')){await flush();return clone(state);}}catch{update({status:'error',message:'Couldn’t read saved profile changes. Keep this page open and retry.'});return clone(state);}
       const current=generation;try{const data=await request('/api/profile');if(current!==generation)return clone(state);if(data?.enabled===false){quarantine('error','Your signed-in profile changed. Reload Charliflix to continue.','identity-changed');return clone(state);}accept(data);if(state.ready&&journal().length)void flush();}
       catch(error){if(current===generation&&state.mode!=='expired')update({status:'offline',message:'Couldn’t refresh your profile. Changes remain saved on this device.'});}finally{armPoll();}return clone(state);
     }
@@ -287,7 +300,7 @@
       if(disposed)return;
       if(event.key===IDENTITY&&(state.mode==='profile'||hosted===true&&state.mode==='local')){let identity;try{identity=JSON.parse(event.newValue||'null');}catch{}const same=state.mode==='profile'?identity?.mode==='profile'&&identity.id===state.profile.id:identity?.mode==='local';if(!same)quarantine('error','Your signed-in profile changed in another tab. Reload Charliflix to continue.','identity-changed');return;}
       if(state.mode!=='profile'||!event.key?.startsWith(activePrefix()))return;
-      if(event.key===activePrefix()+'snapshot'&&event.newValue){try{const data=JSON.parse(event.newValue);if(data.profile?.id===state.profile.id&&(!base||data.revision>base.revision)){flushStores();base=validateSnapshot(data);applyView();}}catch{}}
+      if(event.key===activePrefix()+'snapshot'&&event.newValue){try{if(readRaw(activePrefix()+'inflight')){schedule(250);return;}const data=JSON.parse(event.newValue);if(data.profile?.id===state.profile.id&&(!base||data.revision>base.revision)){flushStores();base=validateSnapshot(data);applyView();}}catch{}}
       else if(event.key.startsWith(activePrefix()+'op:')&&event.newValue)schedule(1000);
     });
     listen(window,'pagehide',()=>{flushStores();void flush({keepalive:true});});
