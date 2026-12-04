@@ -14,7 +14,6 @@
   <script defer src="/stats-ui.js"></script>
   <script defer src="/settings-ui.js"></script>
   <script defer src="/archive-ui.js"></script>
-  <script defer src="/access-ui.js"></script>
   <script defer src="/guide-model.js"></script>
   <script defer src="/guide-ui.js"></script>
   <script defer src="/channel-library.js"></script>
@@ -117,21 +116,8 @@
       <section class="settings-section" aria-labelledby="settings-adult-swim-title"><h3 id="settings-adult-swim-title">Adult Swim Archive</h3><label class="settings-toggle" for="settings-advanced-adult-swim"><span><strong>Advanced Adult Swim Playback Controls</strong><span>Browse archive blocks, seek through a full block, skip to the next block or return to the channel rotation.</span></span><input id="settings-advanced-adult-swim" type="checkbox"></label></section>
       <section class="settings-section" aria-labelledby="settings-stats-title"><h3 id="settings-stats-title">Viewing stats</h3><p>See your most watched channels and shows, viewing time and other details saved on this device.</p><button class="secondary-button" id="settings-see-stats" type="button">See stats</button></section>
       <section class="settings-section" aria-labelledby="settings-history-title"><h3 id="settings-history-title">Watched episodes</h3><p id="settings-history-count">No watched episodes yet.</p><p>Your watched history stays on this device when you update Charliflix. Uninstalling or clearing app data removes it.</p><button class="secondary-button" id="settings-clear-history" type="button" disabled>Clear watched history…</button><div class="settings-clear-confirm" id="settings-clear-confirm" hidden><p>Remove all watched episode marks from this device?</p><div><button class="secondary-button" id="settings-confirm-clear" type="button">Clear history</button><button class="secondary-button" id="settings-cancel-clear" type="button">Keep history</button></div></div></section>
-      <section class="settings-section" id="settings-access-section" aria-labelledby="settings-access-title" hidden><h3 id="settings-access-title">Share your player</h3><p>Give each person their own password. You can revoke their access whenever you need to.</p><button class="secondary-button" id="settings-manage-access" type="button">Manage access</button></section>
       <p class="settings-status" id="settings-status" role="status" aria-live="polite"></p>
       <button id="sign-out" class="settings-sign-out" type="button" hidden>Sign out</button>
-    </div>
-  </dialog>
-  <dialog class="access-dialog" id="access-dialog" aria-labelledby="access-title" aria-describedby="access-description">
-    <header class="access-header"><div><p class="eyebrow">YOUR PLAYER, YOUR GUESTS</p><h2 id="access-title">Manage access</h2></div><button class="icon-button" id="access-close" type="button" aria-label="Close access management">✕</button></header>
-    <div class="access-content">
-      <p id="access-description" class="access-note">Create a separate password for each person. Revoking one ends their access without changing your owner password.</p>
-      <form id="access-create-form" class="access-create-form"><label for="access-label">Who is this password for?</label><input id="access-label" type="text" maxlength="80" placeholder="A name you’ll recognize" autocomplete="off"><button class="primary-button" id="access-generate" type="submit">Generate password</button></form>
-      <section id="access-created" class="access-created" aria-labelledby="access-created-name" hidden><h3 id="access-created-name">New password</h3><p>Copy this now. It won’t be shown again after you close this panel.</p><label class="visually-hidden" for="access-created-value">Generated guest password</label><textarea id="access-created-value" readonly rows="3" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea><div class="access-created-actions"><button class="secondary-button" id="access-copy" type="button">Copy password</button><button class="access-text-button" id="access-created-dismiss" type="button">Hide password</button></div></section>
-      <p id="access-status" class="access-status" role="status" aria-live="polite"></p>
-      <section class="access-guest-section" aria-labelledby="access-guests-title"><div class="access-list-heading"><h3 id="access-guests-title">Guest passwords</h3><button class="access-text-button" id="access-refresh" type="button">Refresh</button></div><p id="access-list-status" class="access-note" role="status" aria-live="polite"></p><ul id="access-passwords" class="access-passwords"></ul></section>
-      <section id="access-revoke-confirm" class="access-revoke-confirm" aria-labelledby="access-revoke-title" hidden><h3 id="access-revoke-title">Revoke access?</h3><p><strong id="access-revoke-name"></strong> will be signed out and this password will stop working.</p><div class="access-confirm-actions"><button class="secondary-button" id="access-revoke-no" type="button">Keep access</button><button class="access-danger-button" id="access-revoke-yes" type="button">Revoke access</button></div></section>
-      <p class="access-owner-note">Your owner password is separate and isn’t listed here.</p>
     </div>
   </dialog>
   <div class="guide-toast library-toast" id="library-toast" role="status" aria-live="polite" hidden></div>

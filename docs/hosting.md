@@ -1,8 +1,8 @@
 # Hosted web player
 
 The same player can run behind an HTTPS reverse proxy. Desktop and Android keep
-their local backend defaults. Hosted mode uses an owner password and optional
-individually revocable guest passwords. It does not sync browser profiles.
+their local backend defaults. Hosted mode uses a shared viewing password and optional
+individually revocable guest passwords managed through Umami Access. It does not sync browser profiles.
 
 ## Coolify
 
@@ -19,9 +19,10 @@ individually revocable guest passwords. It does not sync browser profiles.
    | `CHANNEL_ROOM_HOST` | `0.0.0.0` |
    | `CHANNEL_ROOM_PORT` | `8767` |
    | `CHANNEL_ROOM_PUBLIC_ORIGIN` | `https://charliflix.com` |
-   | `CHANNEL_ROOM_ACCESS_PASSWORD` | Private owner password, at least 16 characters |
+   | `CHANNEL_ROOM_ACCESS_PASSWORD` | Shared viewing password, at least 16 characters; never grants management privileges |
    | `CHANNEL_ROOM_SESSION_SECRET` | Independent random signing key, at least 32 characters |
    | `CHANNEL_ROOM_ACCESS_PASSWORDS_FILE` | `/app/data/access-passwords.json` when guest access is enabled |
+   | `CHANNEL_ROOM_ACCESS_ADMIN_TOKEN` | Independent random server-only bearer credential for Umami Access; at least 32 characters |
 
 4. Retain the same password and session key across deployments. Changing the
    signing key signs everyone out. Rotate both if they have been disclosed.
@@ -47,10 +48,13 @@ as part of routine runtime maintenance.
 
 ## Individual access passwords
 
-Sign in with the private owner password, then open **Settings → Manage access**.
+Sign in to **https://umami.rocks**, then open **Access** and choose **Charliflix**.
+The existing Umami account and its two-factor sign-in protect administration.
+The Access server independently authorizes each management request with Authelia
+and requires user `charlie`; incoming identity headers alone never grant access.
 Enter a person's name, choose **Generate password**, and copy the generated value
 to share with that person. It is shown only once and is not saved in browser
-storage. Each person enters their password in the ordinary sign-in form.
+storage. Each person enters their password in Charliflix's ordinary sign-in form.
 
 The access list shows each password's name, creation date and last sign-in.
 Choose **Revoke** to disable one password without affecting anyone else. Its
@@ -61,12 +65,12 @@ do not sign out a viewer. Already delivered video and public Archive.org recordi
 cannot be recalled. Keep the persistent hash file
 in secure backups; it is separate from both application releases and media.
 
-Only a fresh owner login can manage access. Sessions from the older shared-password
-release remain view-only until they sign in again. The original shared password
-becomes the owner credential: anyone who already knows it can still sign in as
-owner. If it was previously shared, rotate that environment password before
-handing out new guest passwords. Without the persistence setting, hosted mode
-retains its single-password behavior and hides guest management.
+Charliflix viewing passwords and cookies, including the existing shared password,
+never grant management access. The independent management bearer stays only on
+the two servers; the Umami browser never receives it. It is accepted only for
+bounded list/create/revoke routes. Missing token or persistence configuration
+disables management. The shared password remains a general viewing credential;
+revoke individual access by giving each person a generated guest password instead.
 
 The canonical address is **https://charliflix.com**. Configure **www.charliflix.com**
 and the previous **charliflix.beckwith.sh** address to redirect at the HTTPS proxy

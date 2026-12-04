@@ -182,9 +182,7 @@ function timeRanges(items) { return { length:items.length,start:index=>items[ind
 test('hosted players check access initially and every thirty seconds while local players never poll',async()=>{
   const local=await player();local.elapse(90000);local.emitWindow('pageshow',{persisted:true});local.emitDocument('visibilitychange');await local.flush();
   assert.equal(local.requests.filter(request=>request.url==='/api/access/session').length,0);
-  const capabilities=[];
-  const hosted=await player([channel()],{}, {hosted:true,accessUI:{create:()=>({setHosted:value=>capabilities.push(value),close:()=>false})}});
-  assert.deepEqual(capabilities,[true]);
+  const hosted=await player([channel()],{}, {hosted:true});
   const checks=()=>hosted.requests.filter(request=>request.url==='/api/access/session');
   assert.equal(checks().length,1);assert.equal(checks()[0].credentials,'same-origin');assert.equal(checks()[0].cache,'no-store');
   hosted.elapse(29999);assert.equal(checks().length,1);hosted.elapse(1);await hosted.flush();assert.equal(checks().length,2);
@@ -192,13 +190,13 @@ test('hosted players check access initially and every thirty seconds while local
 });
 
 test('revoked hosted access stops a playing direct archive and cannot restart through queued media or UI actions',async()=>{
-  let checks=0;const capabilities=[];
-  const p=await player([archiveChannel()],{}, {hosted:true,accessUI:{create:()=>({setHosted:value=>capabilities.push(value),close:()=>false})},fetchImpl:url=>
+  let checks=0;
+  const p=await player([archiveChannel()],{}, {hosted:true,fetchImpl:url=>
     url==='/api/access/session'?{ok:++checks===1,status:checks===1?200:401}:url.endsWith('/playback')?jsonResponse(archiveDescriptor({trimEnd:3620,endsAt:3700000})):undefined});
   p.click('start-watching');await p.flush();const video=p.get('video');video.duration=4000;video.readyState=1;video.emit('loadedmetadata');p.playing();
   assert.match(video.src,/archive\.org/);const playCalls=video.playCalls;video.currentTime=75;
   p.elapse(29999);assert.equal(video.paused,false);p.elapse(1);await p.flush();
-  assert.equal(video.paused,true);assert.equal(video.src,'');assert.deepEqual(p.navigations,['/auth/login']);assert.deepEqual(capabilities,[true,false]);
+  assert.equal(video.paused,true);assert.equal(video.src,'');assert.deepEqual(p.navigations,['/auth/login']);
   assert.equal(p.body.dataset.playback,'paused');assert.equal(p.get('state-text').textContent,'Signed out');
   video.emit('loadedmetadata');video.emit('seeked');video.emit('webkitendfullscreen');video.emit('ended');
   p.click('play-toggle');p.click('retry');p.click('start-watching');p.emitWindow('pageshow',{persisted:true});p.elapse(180000);await p.flush();
@@ -258,14 +256,6 @@ test('pagehide cancels access work even for BFCache and pageshow or visible resu
   finish[1]({ok:true,status:200});await p.flush();p.document.hidden=true;p.emitDocument('visibilitychange');p.document.hidden=false;p.emitDocument('visibilitychange');await p.flush();assert.equal(finish.length,3);
   const resumed=p.requests.filter(request=>request.url==='/api/access/session').at(-1);p.emitWindow('pagehide',{persisted:false});await p.flush();assert.equal(resumed.signal.aborted,true);
   p.elapse(60000);assert.equal(finish.length,3);finish[2]({ok:false,status:401});await p.flush();assert.deepEqual(p.navigations,[]);
-});
-
-test('Back and Escape close access management before underlying Settings or playback shortcuts',async()=>{
-  const panel={opened:true,closes:0,setHosted(){},isOpen(){return this.opened;},close(){if(!this.opened)return false;this.opened=false;this.closes++;return true;}};
-  const settings={opened:true,closes:0,isPictureInPictureEnabled:()=>true,isOpen(){return this.opened;},close(){this.opened=false;this.closes++;}};
-  const p=await player([channel()],{}, {accessUI:{create:()=>panel},settings});assert.equal(p.back(),true);assert.equal(panel.closes,1);assert.equal(settings.closes,0);
-  panel.opened=true;const key=p.key('Escape');assert.equal(key.defaultPrevented,true);assert.equal(panel.closes,2);assert.equal(settings.closes,0);
-  panel.opened=true;p.key('m');assert.equal(p.get('video').muted,false,'access management owns keyboard events while open');assert.equal(settings.closes,0);
 });
 
 test('a qualified successful feed starts first while an explicit current selection still overrides it',async()=>{
