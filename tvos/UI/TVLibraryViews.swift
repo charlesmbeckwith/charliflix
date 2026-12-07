@@ -12,14 +12,14 @@ struct TVSearchView: View {
                 HStack(spacing: 30) {
                     Toggle("Sports only", isOn: $sports).frame(maxWidth: 380)
                     Spacer()
-                    Text("\(model.searchTotal) channels · Select to watch · Hold for favorites")
+                    Text("\(model.searchTotal) channels · Select for favorites · Hold to watch")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 60)
                 List {
                     ForEach(model.searchResults) { channel in
                         Button {
-                            dismiss(); model.watch(channel)
+                            Task { await model.toggleFavorite(channel) }
                         } label: {
                             TVChannelLabel(channel: channel, programme: channel.currentProgramme ?? model.currentProgramme(channel), favorite: model.isFavorite(channel))
                         }
@@ -50,6 +50,13 @@ struct TVSearchView: View {
                 do { try await Task.sleep(nanoseconds: 300_000_000) } catch { return }
                 guard !Task.isCancelled else { return }
                 await model.search(query: query, sports: sports)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let toast = model.toast {
+                Label(toast, systemImage: "checkmark.circle.fill")
+                    .font(.callout).padding(24).background(.regularMaterial, in: Capsule()).padding(.bottom, 22)
+                    .accessibilityAddTraits(.updatesFrequently)
             }
         }
         .accessibilityIdentifier("tvos.search")

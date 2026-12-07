@@ -39,12 +39,14 @@ final class TVBootstrap: ObservableObject {
     func load() {
         do {
             var smoke = false
+            var homePreview = false
             #if DEBUG
-            smoke = ProcessInfo.processInfo.arguments.contains("--tvos-ui-smoke")
+            homePreview = ProcessInfo.processInfo.arguments.contains("--tvos-ui-smoke-home")
+            smoke = homePreview || ProcessInfo.processInfo.arguments.contains("--tvos-ui-smoke")
             #endif
             let storage: TVPersistence = smoke ? MemoryTVPersistence() : SecureTVPersistence()
             let api = try CharliflixAPI(persistence: storage)
-            model = TVAppModel(api: api, isSmokeMode: smoke)
+            model = TVAppModel(api: api, isSmokeMode: smoke, isHomePreview: homePreview)
         } catch { model = nil }
     }
 }

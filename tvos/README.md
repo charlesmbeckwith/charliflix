@@ -26,7 +26,7 @@ open tvos/Charliflix.xcodeproj
 
 Choose the **CharliflixTV** scheme and an Apple TV simulator, then Run. To install on a physical Apple TV, select your Apple developer Team under Signing & Capabilities, pair the TV in Xcode, select it as the destination and Run. Bundle identifier: `com.charliflix.tvOS`. Signing, device provisioning and TestFlight distribution have not been configured in this repository.
 
-The **Apple TV** GitHub Actions workflow builds an unsigned simulator app, runs mocked API tests and launches a clean login screen. Its `Apple-TV-Simulator` artifact includes a screenshot, logs, a verification receipt and a simulator `.app` ZIP. **That ZIP cannot be installed on a physical Apple TV.** The DEBUG-only `--tvos-ui-smoke` launch argument uses empty in-memory sign-in storage and makes no service requests; it is for the clean login screenshot only.
+The **Apple TV** GitHub Actions workflow builds an unsigned simulator app, runs mocked API tests and captures the login screen and an offline channel-browser preview. Its `Apple-TV-Simulator` artifact includes screenshots, logs, a verification receipt and a simulator `.app` ZIP. **That ZIP cannot be installed on a physical Apple TV.** The DEBUG-only `--tvos-ui-smoke` and `--tvos-ui-smoke-home` launch arguments use empty in-memory sign-in storage and make no service requests; the home preview uses fictional channels and disables playback.
 
 The generated Xcode project is committed. After adding/removing Swift files or changing the root package version, regenerate it with:
 

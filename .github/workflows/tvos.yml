@@ -74,7 +74,7 @@ jobs:
           subprocess.run(['xcrun','simctl','boot',udid],check=True,timeout=60)
           subprocess.run(['xcrun','simctl','bootstatus',udid,'-b'],check=True,timeout=300)
           PY
-      - name: Launch clean login screen and capture simulator evidence
+      - name: Capture offline login and home previews in the simulator
         timeout-minutes: 4
         run: |
           set -euo pipefail
@@ -84,6 +84,9 @@ jobs:
           xcrun simctl launch --terminate-running-process "$TVOS_SIMULATOR_UDID" com.charliflix.tvOS --tvos-ui-smoke | tee "$TVOS_ARTIFACTS/simulator-launch.txt"
           sleep 5
           xcrun simctl io "$TVOS_SIMULATOR_UDID" screenshot "$TVOS_ARTIFACTS/login-screen.png"
+          xcrun simctl launch --terminate-running-process "$TVOS_SIMULATOR_UDID" com.charliflix.tvOS --tvos-ui-smoke-home | tee "$TVOS_ARTIFACTS/simulator-launch-home.txt"
+          sleep 5
+          xcrun simctl io "$TVOS_SIMULATOR_UDID" screenshot "$TVOS_ARTIFACTS/home-screen.png"
           ditto -c -k --keepParent "$APP" "$TVOS_ARTIFACTS/CharliflixTV-tvOS-Simulator.zip"
           python3 - <<'PY'
           import hashlib,json,os,pathlib,plistlib
@@ -95,7 +98,7 @@ jobs:
           assert info['UIDeviceFamily']==[3]
           source_files=sorted(path for path in (root/'tvos').rglob('*.swift') if 'Tests' not in path.parts and not any(part.startswith('.') for part in path.relative_to(root/'tvos').parts) and path.name!='Package.swift')
           hashes={path.relative_to(root).as_posix():hashlib.sha256(path.read_bytes()).hexdigest() for path in source_files}
-          receipt={'version':info['CFBundleShortVersionString'],'commit':os.environ['GITHUB_SHA'],'run':int(os.environ['GITHUB_RUN_ID']),'platform':'tvOS Simulator','bundleIdentifier':info['CFBundleIdentifier'],'sourceFiles':hashes,'launchScreenshotCaptured':True,'cleanLoginSmokeMode':True,'signedForPhysicalAppleTV':False,'remoteNavigationTested':False,'mediaPlaybackTested':False,'credentialsUsed':False}
+          receipt={'version':info['CFBundleShortVersionString'],'commit':os.environ['GITHUB_SHA'],'run':int(os.environ['GITHUB_RUN_ID']),'platform':'tvOS Simulator','bundleIdentifier':info['CFBundleIdentifier'],'sourceFiles':hashes,'launchScreenshotCaptured':True,'homePreviewCaptured':True,'cleanLoginSmokeMode':True,'signedForPhysicalAppleTV':False,'remoteNavigationTested':False,'mediaPlaybackTested':False,'credentialsUsed':False}
           (pathlib.Path(os.environ['TVOS_ARTIFACTS'])/'verification.json').write_text(json.dumps(receipt,indent=2)+'\n')
           PY
       - name: Capture simulator diagnostics

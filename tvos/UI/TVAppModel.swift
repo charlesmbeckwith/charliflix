@@ -53,11 +53,14 @@ final class TVAppModel: ObservableObject {
     var selectedChannel: TVChannel? { channels.first { $0.id == selectedID } ?? favorites.first ?? channels.first }
     var displayName: String { profile?.displayName ?? session?.label ?? "Shared access" }
 
-    init(api: CharliflixAPI, isSmokeMode: Bool = false, defaults: UserDefaults = .standard) {
-        self.api = api; self.isSmokeMode = isSmokeMode; self.defaults = defaults
+    init(api: CharliflixAPI, isSmokeMode: Bool = false, isHomePreview: Bool = false, defaults: UserDefaults = .standard) {
+        self.api = api; self.isSmokeMode = isSmokeMode || isHomePreview; self.defaults = defaults
         self.playback = PlaybackStore(api: api, defaults: defaults)
         self.advancedArchive = defaults.bool(forKey: "charliflix.tv.advanced-archive.v1")
         playback.onUnauthorized = { [weak self] in self?.sessionExpired() }
+        #if DEBUG
+        if isHomePreview { installOfflineHomePreview() }
+        #endif
     }
 
     func restoreSignIn() async {
@@ -208,6 +211,7 @@ final class TVAppModel: ObservableObject {
     }
 
     func signOut() async {
+        guard !isSmokeMode else { return }
         clearViewer()
         do { try await api.logout() } catch { message = "Signed out on this TV. The server could not be reached." }
     }
@@ -278,4 +282,37 @@ final class TVAppModel: ObservableObject {
         }
     }
     private static func validChannel(_ value: String) -> Bool { value.range(of: "^[a-z0-9][a-z0-9-]{0,63}$", options: .regularExpression) != nil }
+
+    #if DEBUG
+    /// Fictional fixtures for CI layout screenshots. No cookie, real profile,
+    /// live API, media asset or timer is created by this preview path.
+    private func installOfflineHomePreview() {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let examples: [(String, String, String, String)] = [
+            ("cartoon-camp", "Cartoon Camp", "The Lost Remote", "The Great Couch Expedition"),
+            ("comedy-lounge", "Comedy Lounge", "A Very Long Weekend", "One More Cup of Coffee"),
+            ("open-field-sports", "Open Field Sports", "Saturday Matchday", "Harbor City vs. Mountain United"),
+            ("metro-news", "Metro News", "The Evening Report", "Around the Neighborhood"),
+            ("wonder-world", "Wonder World", "Coast to Coast", "Along the Pacific"),
+            ("night-cinema", "Night Cinema", "The Last Lighthouse", "A feature presentation")
+        ]
+        channels = examples.map { example in
+            let (id, name, title, subtitle) = example
+            let programme = TVProgramme(id: "\(id)-now", channelId: id, start: now - 600_000, end: now + 1_200_000,
+                title: title, subtitle: subtitle, episode: "S01E03", seasonNumber: 1, episodeNumber: 3,
+                description: "A fictional programme used to preview the native Apple TV channel browser.", type: "show", live: false, new: false)
+            return TVChannel(id: id, name: name, feeds: [], currentProgramme: programme)
+        }
+        favoriteIDs = Array(channels.prefix(3).map(\.id))
+        selectedID = channels.first?.id
+        guideChannels = channels.map { channel in
+            let next = TVProgramme(id: "\(channel.id)-next", channelId: channel.id, start: now + 1_200_000, end: now + 3_000_000,
+                title: "Next stop, the weekend", subtitle: "A brand new adventure", episode: "S01E04", seasonNumber: 1, episodeNumber: 4,
+                description: "This is sample guide data, with no live content or account attached.", type: "show", live: false, new: false)
+            return TVGuideChannel(id: channel.id, name: channel.name, status: "available",
+                programmes: [channel.currentProgramme!, next], listingName: nil, scheduleNote: "Offline preview", reason: nil)
+        }
+        profile = nil; session = nil; restoring = false; signedIn = true
+    }
+    #endif
 }

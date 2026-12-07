@@ -101,6 +101,9 @@ private struct TVHomeView: View {
         VStack(spacing: 26) {
             HStack(spacing: 30) {
                 TVBrand()
+                if model.isSmokeMode {
+                    Text("Offline preview").font(.caption).foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button { open(.search) } label: { Label("Search Channels", systemImage: "magnifyingglass") }
                 Button { open(.guide) } label: { Label("Guide", systemImage: "list.bullet.rectangle") }
