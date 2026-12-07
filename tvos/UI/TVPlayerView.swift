@@ -36,27 +36,31 @@ struct TVNativePlayer: UIViewControllerRepresentable {
         private let playback: PlaybackStore
         init(playback: PlaybackStore) { self.playback = playback }
 
-        func playerViewControllerShouldDismiss(_ playerViewController: AVPlayerViewController) -> Bool {
-            // Capture playback intent before AVKit performs its default pause.
-            playback.leaveFullscreen()
+        nonisolated func playerViewControllerShouldDismiss(_ playerViewController: AVPlayerViewController) -> Bool {
+            // Returning false prevents AVKit's default pause/dismissal. The
+            // main actor then captures intent and dismisses the SwiftUI cover.
+            Task { @MainActor [weak self] in self?.playback.leaveFullscreen() }
             return false
         }
-        func playerViewControllerWillBeginDismissalTransition(_ playerViewController: AVPlayerViewController) {
-            playback.leaveFullscreen()
+        nonisolated func playerViewControllerWillBeginDismissalTransition(_ playerViewController: AVPlayerViewController) {
+            Task { @MainActor [weak self] in self?.playback.leaveFullscreen() }
         }
-        func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
-            playback.finishPresentationTransition()
+        nonisolated func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
+            Task { @MainActor [weak self] in self?.playback.finishPresentationTransition() }
         }
-        func playerViewControllerDidStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
-            playback.setPictureInPicture(true)
+        nonisolated func playerViewControllerDidStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            Task { @MainActor [weak self] in self?.playback.setPictureInPicture(true) }
         }
-        func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
-            playback.setPictureInPicture(false)
+        nonisolated func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            Task { @MainActor [weak self] in self?.playback.setPictureInPicture(false) }
         }
-        func playerViewController(_ playerViewController: AVPlayerViewController,
+        nonisolated func playerViewController(_ playerViewController: AVPlayerViewController,
                                   restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
-            playback.enterFullscreen()
-            completionHandler(true)
+            Task { @MainActor [weak self] in
+                guard let self else { completionHandler(false); return }
+                self.playback.enterFullscreen()
+                completionHandler(true)
+            }
         }
     }
 }

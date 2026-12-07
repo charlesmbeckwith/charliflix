@@ -195,7 +195,7 @@ private struct TVHomeView: View {
     }
 
     private func channelRow(_ channel: TVChannel) -> some View {
-        Button { model.select(channel) } label: {
+        Button { model.watch(channel) } label: {
             TVChannelLabel(channel: channel, programme: model.currentProgramme(channel), favorite: model.isFavorite(channel), selected: model.selectedChannel?.id == channel.id)
         }
         .contextMenu {

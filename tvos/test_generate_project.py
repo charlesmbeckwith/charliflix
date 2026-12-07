@@ -37,6 +37,7 @@ class ProjectGenerationTests(unittest.TestCase):
         self.assertIn('PRODUCT_BUNDLE_IDENTIFIER = "com.charliflix.tvOS";', body)
         self.assertIn('TVOS_DEPLOYMENT_TARGET = "17.0";', body)
         self.assertIn('SUPPORTED_PLATFORMS = "appletvos appletvsimulator";', body)
+        self.assertIn('TARGETED_DEVICE_FAMILY = "3";', body)
         self.assertIn('CURRENT_PROJECT_VERSION = "3025";', body)
         self.assertNotIn("DEVELOPMENT_TEAM", body)
         self.assertNotIn("Tests/CoreTests.swift", body)
@@ -86,10 +87,10 @@ class ProjectGenerationTests(unittest.TestCase):
             project.generate(self.root, "0.3.25")
         self.assertFalse((outside / "project.pbxproj").exists())
 
-    def test_info_plist_is_tv_only_without_transport_exceptions(self):
+    def test_info_plist_uses_build_device_family_without_transport_exceptions(self):
         with Path(__file__).with_name("Info.plist").open("rb") as source:
             info = plistlib.load(source)
-        self.assertEqual(info["UIDeviceFamily"], [3])
+        self.assertNotIn("UIDeviceFamily", info)
         self.assertEqual(info["CFBundleIdentifier"], "$(PRODUCT_BUNDLE_IDENTIFIER)")
         self.assertEqual(info["CFBundleDisplayName"], "Charliflix")
         self.assertNotIn("NSAppTransportSecurity", info)
