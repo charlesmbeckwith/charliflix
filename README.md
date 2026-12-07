@@ -3,6 +3,7 @@
 A TV player for Windows, Apple Silicon Mac and Android, with its own playback controls, feed choices and window-filling theater mode. The player resolves media locally instead of loading third-party advertising pages or player scripts. Commercials encoded in a broadcast or archive recording remain.
 
 For a web deployment behind HTTPS, see [hosted player setup](docs/hosting.md).
+An experimental native Apple TV client is available in source; see [tvOS build and scope](tvos/README.md). It is not yet a signed Apple TV download.
 Hosted personal passwords sync Favorites, watched history and viewing stats across devices. Manage people, replace or revoke passwords, and view individual or combined stats in the private Umami Access app. Click a person's name on its password access page for individual stats; the overview shows all-user totals and recent activity. Desktop, Android and the shared viewing password keep local playback and data.
 
 ## Download

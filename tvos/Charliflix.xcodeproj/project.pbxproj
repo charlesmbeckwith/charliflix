@@ -1,0 +1,52 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		004E1023288594A243589872 = { isa = PBXBuildFile; fileRef = EA9BA3D8D7A37C587A736728; };
+		EA9BA3D8D7A37C587A736728 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CharliflixCore.swift"; sourceTree = "<group>"; };
+		1DA2122CC75412323FD9AFC6 = { isa = PBXBuildFile; fileRef = 4278AA02C2D576EDD44716FF; };
+		4278AA02C2D576EDD44716FF = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CharliflixTVApp.swift"; sourceTree = "<group>"; };
+		AF651C189D44B3EF668B20E7 = { isa = PBXBuildFile; fileRef = 6B7B1591A5F2CCC2579846A4; };
+		6B7B1591A5F2CCC2579846A4 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaybackStore.swift"; sourceTree = "<group>"; };
+		663B7E446E43D70B485282FB = { isa = PBXBuildFile; fileRef = BAB8A95735CDBD90A279A529; };
+		BAB8A95735CDBD90A279A529 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecureTVPersistence.swift"; sourceTree = "<group>"; };
+		A811362AF17EA73E2E374956 = { isa = PBXBuildFile; fileRef = 9204FBFE1D4FCB76203C9FE0; };
+		9204FBFE1D4FCB76203C9FE0 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UI/TVAppModel.swift"; sourceTree = "<group>"; };
+		A4748835D394B37D84CFDCC9 = { isa = PBXBuildFile; fileRef = B1E27A458F870C2629374B71; };
+		B1E27A458F870C2629374B71 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UI/TVLibraryViews.swift"; sourceTree = "<group>"; };
+		D9B6D352C4F75345E1E58A3F = { isa = PBXBuildFile; fileRef = 40073809F7ABFCF2444216C2; };
+		40073809F7ABFCF2444216C2 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UI/TVPlayerView.swift"; sourceTree = "<group>"; };
+		38D406CC8424C6B6FCCFB6DC = { isa = PBXBuildFile; fileRef = A0128DA71CF1BBE9FB26B9CC; };
+		A0128DA71CF1BBE9FB26B9CC = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UI/TVRootView.swift"; sourceTree = "<group>"; };
+		28E8FD44D05E9987EEB35627 = { isa = PBXBuildFile; fileRef = 72399DFA0433E924B370CB5F; };
+		72399DFA0433E924B370CB5F = { isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "AVFoundation.framework"; path = "System/Library/Frameworks/AVFoundation.framework"; sourceTree = SDKROOT; };
+		B9629B2117796A49C0C6F86F = { isa = PBXBuildFile; fileRef = EE768A82CC6799ED4310A675; };
+		EE768A82CC6799ED4310A675 = { isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "AVKit.framework"; path = "System/Library/Frameworks/AVKit.framework"; sourceTree = SDKROOT; };
+		DB941597714DAB8651AA246A = { isa = PBXBuildFile; fileRef = 26252B6EE9A9BE12EF84C865; };
+		26252B6EE9A9BE12EF84C865 = { isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "Security.framework"; path = "System/Library/Frameworks/Security.framework"; sourceTree = SDKROOT; };
+		B03FFDA4B5629F944A28DA3F = { isa = PBXBuildFile; fileRef = 8BC9DC6F40F0F32B590178E5; };
+		8BC9DC6F40F0F32B590178E5 = { isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "SwiftUI.framework"; path = "System/Library/Frameworks/SwiftUI.framework"; sourceTree = SDKROOT; };
+		876852546F2796E019A0D1AF = { isa = PBXBuildFile; fileRef = 0913782A18FCEF7E3B2491D9; };
+		0913782A18FCEF7E3B2491D9 = { isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "UIKit.framework"; path = "System/Library/Frameworks/UIKit.framework"; sourceTree = SDKROOT; };
+		2BEE37DFDAE2130220254343 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7875971F20265DBF6E183BB8 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CharliflixTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F04C42D5D26916B4AC798FE6 = { isa = PBXGroup; children = (EA9BA3D8D7A37C587A736728, 4278AA02C2D576EDD44716FF, 6B7B1591A5F2CCC2579846A4, BAB8A95735CDBD90A279A529, 9204FBFE1D4FCB76203C9FE0, B1E27A458F870C2629374B71, 40073809F7ABFCF2444216C2, A0128DA71CF1BBE9FB26B9CC, 2BEE37DFDAE2130220254343); name = Sources; sourceTree = "<group>"; };
+		7A33CBA39D1BF944AA215754 = { isa = PBXGroup; children = (7875971F20265DBF6E183BB8); name = Products; sourceTree = "<group>"; };
+		C569DAFBDF920A064963E1F4 = { isa = PBXGroup; children = (72399DFA0433E924B370CB5F, EE768A82CC6799ED4310A675, 26252B6EE9A9BE12EF84C865, 8BC9DC6F40F0F32B590178E5, 0913782A18FCEF7E3B2491D9); name = Frameworks; sourceTree = "<group>"; };
+		9A1074D4E297097BAF04F92D = { isa = PBXGroup; children = (F04C42D5D26916B4AC798FE6, C569DAFBDF920A064963E1F4, 7A33CBA39D1BF944AA215754); sourceTree = "<group>"; };
+		8DEADB50D0BD04D0119B2AAF = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (004E1023288594A243589872, 1DA2122CC75412323FD9AFC6, AF651C189D44B3EF668B20E7, 663B7E446E43D70B485282FB, A811362AF17EA73E2E374956, A4748835D394B37D84CFDCC9, D9B6D352C4F75345E1E58A3F, 38D406CC8424C6B6FCCFB6DC); runOnlyForDeploymentPostprocessing = 0; };
+		9F9EEB776D51A6A28B7DB042 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (28E8FD44D05E9987EEB35627, B9629B2117796A49C0C6F86F, DB941597714DAB8651AA246A, B03FFDA4B5629F944A28DA3F, 876852546F2796E019A0D1AF); runOnlyForDeploymentPostprocessing = 0; };
+		0196EB1DA5FE02A8CB1F3156 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		3E7A951D0D30D4D028C960A0 = { isa = PBXNativeTarget; buildConfigurationList = 88ADE53D676F9A429B5D8142; buildPhases = (8DEADB50D0BD04D0119B2AAF, 9F9EEB776D51A6A28B7DB042, 0196EB1DA5FE02A8CB1F3156); buildRules = (); dependencies = (); name = CharliflixTV; productName = CharliflixTV; productReference = 7875971F20265DBF6E183BB8; productType = "com.apple.product-type.application"; };
+		FE7C25FF0D77034B101814EA = { isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = YES; LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; TargetAttributes = { 3E7A951D0D30D4D028C960A0 = { CreatedOnToolsVersion = 16.0; ProvisioningStyle = Automatic; }; }; }; buildConfigurationList = A4F4D18FEF76A72F3C9632BC; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = 9A1074D4E297097BAF04F92D; productRefGroup = 7A33CBA39D1BF944AA215754; projectDirPath = ""; projectRoot = ""; targets = (3E7A951D0D30D4D028C960A0); };
+		3A375263B2ADFB684791D565 = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = "YES"; CLANG_ENABLE_OBJC_ARC = "YES"; DEBUG_INFORMATION_FORMAT = "dwarf"; ENABLE_TESTABILITY = "YES"; ONLY_ACTIVE_ARCH = "YES"; SDKROOT = "appletvos"; SUPPORTED_PLATFORMS = "appletvos appletvsimulator"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_VERSION = "5.0"; TVOS_DEPLOYMENT_TARGET = "17.0"; }; name = Debug; };
+		9230D3E25B88F1E90BA0EDFF = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = "Automatic"; CURRENT_PROJECT_VERSION = "3025"; GENERATE_INFOPLIST_FILE = "NO"; INFOPLIST_FILE = "Info.plist"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; MARKETING_VERSION = "0.3.25"; PRODUCT_BUNDLE_IDENTIFIER = "com.charliflix.tvOS"; PRODUCT_MODULE_NAME = "CharliflixTV"; PRODUCT_NAME = "CharliflixTV"; TARGETED_DEVICE_FAMILY = "3"; }; name = Debug; };
+		050BF32CAE1C40A384225FD1 = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = "YES"; CLANG_ENABLE_OBJC_ARC = "YES"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SDKROOT = "appletvos"; SUPPORTED_PLATFORMS = "appletvos appletvsimulator"; SWIFT_OPTIMIZATION_LEVEL = "-O"; SWIFT_VERSION = "5.0"; TVOS_DEPLOYMENT_TARGET = "17.0"; }; name = Release; };
+		115868359F5F345B04FF108A = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = "Automatic"; CURRENT_PROJECT_VERSION = "3025"; GENERATE_INFOPLIST_FILE = "NO"; INFOPLIST_FILE = "Info.plist"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; MARKETING_VERSION = "0.3.25"; PRODUCT_BUNDLE_IDENTIFIER = "com.charliflix.tvOS"; PRODUCT_MODULE_NAME = "CharliflixTV"; PRODUCT_NAME = "CharliflixTV"; TARGETED_DEVICE_FAMILY = "3"; }; name = Release; };
+		A4F4D18FEF76A72F3C9632BC = { isa = XCConfigurationList; buildConfigurations = (3A375263B2ADFB684791D565, 050BF32CAE1C40A384225FD1); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		88ADE53D676F9A429B5D8142 = { isa = XCConfigurationList; buildConfigurations = (9230D3E25B88F1E90BA0EDFF, 115868359F5F345B04FF108A); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = FE7C25FF0D77034B101814EA;
+}

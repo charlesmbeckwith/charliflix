@@ -34,3 +34,11 @@ android/local.properties
 android/.signing/
 *.keystore
 *.jks
+
+# Native Apple TV build products and per-user Xcode state.
+tvos/.build/
+tvos/.swiftpm/
+tvos/DerivedData/
+tvos/build/
+tvos/Charliflix.xcodeproj/xcuserdata/
+*.xcuserstate
