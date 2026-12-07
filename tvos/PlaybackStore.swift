@@ -321,7 +321,16 @@ final class PlaybackStore: ObservableObject {
             playIntent = true
             phase = .playing
             lastProgressAt = Date()
+            // Native AVKit controls do not call togglePlayback(). Restart the
+            // single recovery task after Play as well as app-owned controls.
+            armWatchdog(seconds: archive == nil ? 35 : 60)
         case .waitingToPlayAtSpecifiedRate:
+            if !preparing {
+                playIntent = true
+                lastSample = nil
+                lastProgressAt = Date()
+                armWatchdog(seconds: archive == nil ? 35 : 60)
+            }
             if playIntent { phase = .loading }
         case .paused:
             guard !preparing, presentationIntent == nil else { return }

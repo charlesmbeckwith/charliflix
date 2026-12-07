@@ -14,8 +14,10 @@ final class CharliflixCoreTests: XCTestCase {
     }
 
     private func makeAPI(_ store: FixturePersistence = FixturePersistence(), signedIn: Bool = true) throws -> CharliflixAPI {
-        if signedIn && (try store.load("session")) == nil {
-            try store.save(JSONSerialization.data(withJSONObject: ["value": token, "expiresAt": Date().timeIntervalSince1970 + 3600]), for: "session")
+        if signedIn {
+            if try store.load("session") == nil {
+                try store.save(JSONSerialization.data(withJSONObject: ["value": token, "expiresAt": Date().timeIntervalSince1970 + 3600]), for: "session")
+            }
         }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FixtureProtocol.self]
