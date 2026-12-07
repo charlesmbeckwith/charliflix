@@ -1,0 +1,116 @@
+name: Apple TV
+
+on:
+  pull_request:
+    paths:
+      - 'tvos/**'
+      - '.github/workflows/tvos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      TVOS_ARTIFACTS: ${{ runner.temp }}/charliflix-tvos-artifacts
+      TVOS_DERIVED_DATA: ${{ runner.temp }}/charliflix-tvos-derived
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify project and native build tools
+        run: |
+          set -euo pipefail
+          mkdir -p "$TVOS_ARTIFACTS"
+          python3 -m unittest discover -s tvos -p 'test_*.py' -v
+          python3 tvos/generate_project.py --check
+          plutil -lint -- tvos/Info.plist tvos/Charliflix.xcodeproj/project.pbxproj
+          xcodebuild -version | tee "$TVOS_ARTIFACTS/xcode-version.txt"
+          xcodebuild -showsdks | tee "$TVOS_ARTIFACTS/installed-sdks.txt"
+      - name: Test native API contracts without accounts or media
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          swift test --package-path tvos --scratch-path "$RUNNER_TEMP/charliflix-tvos-core" 2>&1 | tee "$TVOS_ARTIFACTS/core-tests.log"
+      - name: Build unsigned Apple TV simulator app
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          xcodebuild -project tvos/Charliflix.xcodeproj -scheme CharliflixTV -configuration Debug -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath "$TVOS_DERIVED_DATA" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$TVOS_ARTIFACTS/simulator-build.log"
+      - name: Prepare an isolated installed tvOS simulator runtime
+        timeout-minutes: 14
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess
+          def query(kind):
+              return json.loads(subprocess.check_output(['xcrun','simctl','list',kind,'--json'],text=True))
+          version=lambda text:tuple(int(part) for part in text.split('.'))
+          def runtimes():
+              return [row for row in query('runtimes')['runtimes'] if 'tvOS' in row.get('identifier','') and row.get('isAvailable') is True and version(row['version']) >= (17,)]
+          available=runtimes()
+          if not available:
+              # Apple-hosted platform download; no developer account or secrets.
+              subprocess.run(['xcodebuild','-downloadPlatform','tvOS'],check=True,timeout=720)
+              available=runtimes()
+          if not available: raise RuntimeError('No available tvOS simulator runtime.')
+          runtime=max(available,key=lambda row:version(row['version']))
+          parts=list(version(runtime['version']))+[0,0]
+          number=(parts[0]<<16)+(parts[1]<<8)+parts[2]
+          types=[row for row in query('devicetypes')['devicetypes'] if 'Apple-TV' in row.get('identifier','') and row.get('minRuntimeVersion',0)<=number<=row.get('maxRuntimeVersion',2**32-1)]
+          if not types: raise RuntimeError('No compatible Apple TV simulator device type.')
+          kind=max(types,key=lambda row:('4K' in row['name'],'3rd generation' in row['name'],row['name']))
+          udid=subprocess.check_output(['xcrun','simctl','create','Charliflix-tvOS-'+os.environ['GITHUB_RUN_ID'],kind['identifier'],runtime['identifier']],text=True).strip()
+          with open(os.environ['GITHUB_ENV'],'a') as output:
+              output.write('TVOS_SIMULATOR_UDID='+udid+'\n')
+              output.write('TVOS_SIMULATOR_RUNTIME='+runtime['identifier']+'\n')
+          with open(os.path.join(os.environ['TVOS_ARTIFACTS'],'simulator.json'),'w') as output:
+              json.dump({'device':kind['name'],'runtime':runtime['identifier'],'udid':udid},output,indent=2)
+          subprocess.run(['xcrun','simctl','boot',udid],check=True,timeout=60)
+          subprocess.run(['xcrun','simctl','bootstatus',udid,'-b'],check=True,timeout=300)
+          PY
+      - name: Launch clean login screen and capture simulator evidence
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          APP="$TVOS_DERIVED_DATA/Build/Products/Debug-appletvsimulator/CharliflixTV.app"
+          test -d "$APP"
+          xcrun simctl install "$TVOS_SIMULATOR_UDID" "$APP"
+          xcrun simctl launch --terminate-running-process "$TVOS_SIMULATOR_UDID" com.charliflix.tvOS --tvos-ui-smoke | tee "$TVOS_ARTIFACTS/simulator-launch.txt"
+          sleep 5
+          xcrun simctl io "$TVOS_SIMULATOR_UDID" screenshot "$TVOS_ARTIFACTS/login-screen.png"
+          ditto -c -k --keepParent "$APP" "$TVOS_ARTIFACTS/CharliflixTV-tvOS-Simulator.zip"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,plistlib
+          root=pathlib.Path.cwd()
+          app=pathlib.Path(os.environ['TVOS_DERIVED_DATA'])/'Build/Products/Debug-appletvsimulator/CharliflixTV.app'
+          with (app/'Info.plist').open('rb') as source: info=plistlib.load(source)
+          assert info['CFBundleIdentifier']=='com.charliflix.tvOS'
+          assert info['CFBundleSupportedPlatforms']==['AppleTVSimulator']
+          assert info['UIDeviceFamily']==[3]
+          source_files=sorted(path for path in (root/'tvos').rglob('*.swift') if 'Tests' not in path.parts and not any(part.startswith('.') for part in path.relative_to(root/'tvos').parts) and path.name!='Package.swift')
+          hashes={path.relative_to(root).as_posix():hashlib.sha256(path.read_bytes()).hexdigest() for path in source_files}
+          receipt={'version':info['CFBundleShortVersionString'],'commit':os.environ['GITHUB_SHA'],'run':int(os.environ['GITHUB_RUN_ID']),'platform':'tvOS Simulator','bundleIdentifier':info['CFBundleIdentifier'],'sourceFiles':hashes,'launchScreenshotCaptured':True,'cleanLoginSmokeMode':True,'signedForPhysicalAppleTV':False,'remoteNavigationTested':False,'mediaPlaybackTested':False,'credentialsUsed':False}
+          (pathlib.Path(os.environ['TVOS_ARTIFACTS'])/'verification.json').write_text(json.dumps(receipt,indent=2)+'\n')
+          PY
+      - name: Capture simulator diagnostics
+        if: failure() || cancelled()
+        run: |
+          mkdir -p "$TVOS_ARTIFACTS"
+          if [ -n "${TVOS_SIMULATOR_UDID:-}" ]; then
+            xcrun simctl spawn "$TVOS_SIMULATOR_UDID" log show --last 3m --style compact --predicate 'process == "CharliflixTV"' > "$TVOS_ARTIFACTS/app-diagnostics.log" 2>&1 || true
+          fi
+      - name: Shut down the task simulator
+        if: always()
+        run: |
+          if [ -n "${TVOS_SIMULATOR_UDID:-}" ]; then xcrun simctl shutdown "$TVOS_SIMULATOR_UDID" || true; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: Apple-TV-Simulator
+          path: ${{ env.TVOS_ARTIFACTS }}/
+          if-no-files-found: error
+          retention-days: 7
