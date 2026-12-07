@@ -14,10 +14,12 @@ jobs:
   simulator:
     runs-on: macos-15
     timeout-minutes: 40
-    env:
-      TVOS_ARTIFACTS: ${{ runner.temp }}/charliflix-tvos-artifacts
-      TVOS_DERIVED_DATA: ${{ runner.temp }}/charliflix-tvos-derived
     steps:
+      - name: Initialize temporary build paths
+        run: |
+          set -euo pipefail
+          printf 'TVOS_ARTIFACTS=%s/charliflix-tvos-artifacts\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'TVOS_DERIVED_DATA=%s/charliflix-tvos-derived\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false

@@ -230,6 +230,10 @@ final class PlaybackStore: ObservableObject {
                     url = media
                 } else {
                     guard let feed else { return }
+                    // Resolving the URL is local; authorize with the service
+                    // before attaching a playable HLS item to AVFoundation.
+                    _ = try await api.validateSession()
+                    guard !Task.isCancelled, current == generation else { return }
                     url = try await api.liveURL(channel: selected.id, feed: feed.id)
                 }
                 guard !Task.isCancelled, current == generation else { return }
@@ -311,6 +315,7 @@ final class PlaybackStore: ObservableObject {
 
     private func timeControlChanged() {
         guard channel != nil else { return }
+        if case .failed = phase { return }
         switch player.timeControlStatus {
         case .playing:
             playIntent = true
@@ -388,6 +393,10 @@ final class PlaybackStore: ObservableObject {
             feedIndex += 1
             loadCurrentSource(firstAttempt: false)
         } else {
+            generation = UUID()
+            clearItemObservers()
+            playIntent = false
+            initialSeek = false
             player.pause()
             phase = .failed("We couldn’t tune in. The available feeds may be unavailable. Retry or choose another channel.")
         }

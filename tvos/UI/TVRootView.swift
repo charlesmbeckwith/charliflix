@@ -95,15 +95,16 @@ private struct TVHomeView: View {
     @ObservedObject var model: TVAppModel
     @ObservedObject var playback: PlaybackStore
     @State private var destination: TVDestination?
+    @State private var sheetPresented = false
 
     var body: some View {
         VStack(spacing: 26) {
             HStack(spacing: 30) {
                 TVBrand()
                 Spacer()
-                Button { destination = .search } label: { Label("Search Channels", systemImage: "magnifyingglass") }
-                Button { destination = .guide } label: { Label("Guide", systemImage: "list.bullet.rectangle") }
-                Button { destination = .settings } label: { Image(systemName: "gearshape").accessibilityLabel("Settings") }
+                Button { open(.search) } label: { Label("Search Channels", systemImage: "magnifyingglass") }
+                Button { open(.guide) } label: { Label("Guide", systemImage: "list.bullet.rectangle") }
+                Button { open(.settings) } label: { Image(systemName: "gearshape").accessibilityLabel("Settings") }
             }
             HStack(alignment: .top, spacing: 44) {
                 channelList.frame(width: 450)
@@ -130,7 +131,7 @@ private struct TVHomeView: View {
                             }
                             if selected.id == "1054", model.advancedArchive {
                                 HStack(spacing: 24) {
-                                    Button("Browse blocks") { destination = .archive }
+                                    Button("Browse blocks") { open(.archive) }
                                     Button("Next block") { playback.nextArchiveBlock() }.disabled(playback.archive == nil)
                                     Button("Return to rotation") { playback.returnToRotation() }.disabled(playback.archive == nil)
                                 }
@@ -152,7 +153,7 @@ private struct TVHomeView: View {
                     .accessibilityAddTraits(.updatesFrequently)
             }
         }
-        .sheet(item: $destination) { value in
+        .sheet(item: $destination, onDismiss: { sheetPresented = false }) { value in
             switch value {
             case .search: TVSearchView(model: model)
             case .guide: TVGuideView(model: model)
@@ -160,13 +161,20 @@ private struct TVHomeView: View {
             case .archive: TVArchiveView(model: model)
             }
         }
-        .fullScreenCover(isPresented: $playback.isFullscreen, onDismiss: { playback.finishPresentationTransition() }) {
+        .fullScreenCover(isPresented: Binding(get: { playback.isFullscreen && !sheetPresented }, set: { if !$0 { playback.leaveFullscreen() } }), onDismiss: { playback.finishPresentationTransition() }) {
             TVFullscreenPlayer(playback: playback)
         }
         .onPlayPauseCommand {
             if playback.hasVideo { playback.togglePlayback() }
             else if let selected = model.selectedChannel { model.watch(selected) }
         }
+    }
+
+    private func open(_ target: TVDestination) {
+        // Keep the cover gated until UIKit confirms that the sheet is gone.
+        // A channel can start tuning immediately without racing presentations.
+        sheetPresented = true
+        destination = target
     }
 
     private var channelList: some View {

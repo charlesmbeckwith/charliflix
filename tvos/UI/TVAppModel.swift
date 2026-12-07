@@ -237,9 +237,8 @@ final class TVAppModel: ObservableObject {
                 let expected = self.identityGeneration
                 do {
                     _ = try await self.api.validateSession()
-                    let pending = try await self.api.flushPending()
-                    let snapshot: TVProfileSnapshot?
-                    if let pending { snapshot = pending } else { snapshot = try await self.api.profile() }
+                    // profile() also flushes the exact pending favorite body.
+                    let snapshot = try await self.api.profile()
                     guard expected == self.identityGeneration else { continue }
                     if let snapshot {
                         self.profile = snapshot; self.favoriteIDs = snapshot.favoriteIDs
