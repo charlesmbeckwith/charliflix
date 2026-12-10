@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.27
+
+- Simplified the lineup introduction to “The Lineup” and “Pick a channel. Any channel”.
+- Generate interface surfaces, borders, text and highlights from each theme's single accent color. The guide, programme cards, scheduled switches, live marker, scrollbars and notifications now follow the selected theme instead of retaining green or blue colors. White uses a neutral palette; older WebViews retain readable neutral fallbacks.
+- Kept channel brand colors and warning/error states distinct. Saved theme choices continue to apply immediately without changing playback or saved data.
+
 ## 0.3.26
 
 - Expanded Adult Swim Archive into a reviewed original-broadcast catalog, including additional 2002, 2003 and 2004 tapes. Known recreations, pre-Adult-Swim footage and sources without sufficient broadcast provenance are excluded instead of importing future remote additions automatically.
