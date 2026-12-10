@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.26
+
+- Expanded Adult Swim Archive into a reviewed original-broadcast catalog, including additional 2002, 2003 and 2004 tapes. Known recreations, pre-Adult-Swim footage and sources without sufficient broadcast provenance are excluded instead of importing future remote additions automatically.
+- Preserved each accepted file in full, including commercials, bumps, incomplete episodes and later recorded programming. Precise file durations keep manual seeking and rotation transitions aligned without trimming fractional endpoints.
+- Added original-broadcast and known genre labels to block browsing, genre search and descriptions of mixed tapes. The local catalog loads without waiting for Spelunkr's schedule servers; video still plays directly from Internet Archive.
+
 ## 0.3.25
 
 - Added an all-user viewing overview to the Umami Access password page, with combined watch time, channel/show rankings, session totals and separate counts for enabled access and recent active viewers. Click a person's name to open their individual stats.

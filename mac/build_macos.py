@@ -281,6 +281,7 @@ def build(root: Path, output: Path) -> None:
         (payload / "config").mkdir()
         shutil.copy2(root / "config" / "channels.json", payload / "config" / "channels.json")
         shutil.copy2(root / "config" / "catalog.json", payload / "config" / "catalog.json")
+        shutil.copy2(root / "config" / "adult-swim-recordings.json", payload / "config" / "adult-swim-recordings.json")
         (payload / "lib").mkdir()
         for source in (root / "lib").glob("*.cjs"):
             shutil.copy2(source, payload / "lib" / source.name)

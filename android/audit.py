@@ -17,6 +17,20 @@ NATIVE_DEPENDENCIES = {
     'libcharliflix.so': SYSTEM_LIBRARIES | {'libnode.so', 'libc++_shared.so'},
     'libc++_shared.so': frozenset({'libc.so', 'libm.so', 'libdl.so'}),
 }
+REQUIRED_PLAYER_FILES = frozenset({'server.cjs', 'package.json', 'android-entry.cjs',
+                                   'config/adult-swim-recordings.json', 'lib/adult-swim-recordings.cjs'})
+
+
+def audit_player_files(archive, recorded_hashes):
+    """Require the recording catalog independently of the build's hash manifest."""
+    manifest = json.loads(archive.read('assets/player-files.json'))
+    if not isinstance(manifest, list) or not all(isinstance(name, str) for name in manifest) or len(manifest) != len(set(manifest)) or set(manifest) != set(recorded_hashes):
+        raise RuntimeError('APK player manifest does not match the verified source list.')
+    if not REQUIRED_PLAYER_FILES.issubset(manifest):
+        raise RuntimeError('APK player is missing required backend or original-broadcast catalog files.')
+    for file, expected_hash in recorded_hashes.items():
+        if hashlib.sha256(archive.read(f'assets/player/{file}')).hexdigest() != expected_hash:
+            raise RuntimeError(f'Embedded source hash mismatch: {file}')
 
 
 def audit_elf(data, library):
@@ -134,12 +148,7 @@ def main():
                 raise RuntimeError('Native library exceeded its size limit.')
             library = filename.rsplit('/', 1)[1]
             native_audits[library] = audit_elf(archive.read(filename), library)
-        manifest = json.loads(archive.read('assets/player-files.json'))
-        if set(manifest) != set(evidence['applicationFiles']):
-            raise RuntimeError('APK player manifest does not match the verified source list.')
-        for file, expected_hash in evidence['applicationFiles'].items():
-            if hashlib.sha256(archive.read(f'assets/player/{file}')).hexdigest() != expected_hash:
-                raise RuntimeError(f'Embedded source hash mismatch: {file}')
+        audit_player_files(archive, evidence['applicationFiles'])
         archive.getinfo('assets/licenses/node-LICENSE.txt')
     evidence['apkAudit'] = {'passed': True, 'signed': True, 'debuggable': False,
                             'certificateSha256': certificate[1].lower(), 'zipAlignment16KiB': True,

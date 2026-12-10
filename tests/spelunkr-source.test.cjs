@@ -76,7 +76,7 @@ test('only the public channel 54 manifest version is accepted and source data is
 test('archive playback exposes a separate feed and coalesces/cache-refreshes its fixed schedule requests', async t => {
   let now = epoch + 3000;
   const requests = [];
-  const p = new ChannelProvider({ verifyDns: false, now: () => now, sourceTtlMs: 1000, fetchImpl: async (url, options) => {
+  const p = new ChannelProvider({ archiveScheduleLoader: provider => provider.loadSpelunkrSchedule(), verifyDns: false, now: () => now, sourceTtlMs: 1000, fetchImpl: async (url, options) => {
     requests.push({ url, options }); await new Promise(setImmediate);
     return Response.json(url === LINEUP_URL ? lineup() : manifest());
   } });
@@ -104,7 +104,7 @@ test('archive playback exposes a separate feed and coalesces/cache-refreshes its
 test('archive redirects, private DNS and invalid JSON fail without unrelated network requests or response leakage', async t => {
   for (const mode of ['redirect', 'dns', 'invalid']) {
     let requests = 0;
-    const p = new ChannelProvider({ now: () => epoch, verifyDns: mode === 'dns', resolveHost: async () => [{ address: '127.0.0.1' }], fetchImpl: async () => {
+    const p = new ChannelProvider({ archiveScheduleLoader: provider => provider.loadSpelunkrSchedule(), now: () => epoch, verifyDns: mode === 'dns', resolveHost: async () => [{ address: '127.0.0.1' }], fetchImpl: async () => {
       requests++;
       if (mode === 'redirect') return new Response('', { status: 302, headers: { location: 'https://attacker.example/schedule.json' } });
       return new Response('private-fixture-content');

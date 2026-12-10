@@ -37,6 +37,7 @@ try {
     if (Test-Path -LiteralPath (Join-Path $appRoot 'LICENSE')) { Add-PayloadFile (Join-Path $appRoot 'LICENSE') 'LICENSE' }
     Add-PayloadFile (Join-Path $appRoot 'config\channels.json') 'config/channels.json'
     Add-PayloadFile (Join-Path $appRoot 'config\catalog.json') 'config/catalog.json'
+    Add-PayloadFile (Join-Path $appRoot 'config\adult-swim-recordings.json') 'config/adult-swim-recordings.json'
     foreach ($name in @('host.cjs', 'runtime.cjs', 'Install-Desktop.ps1')) { Add-PayloadFile (Join-Path $PSScriptRoot $name) ('desktop/' + $name) }
     Add-PayloadFile (Join-Path $PSScriptRoot 'assets\channel-room.ico') 'desktop/assets/channel-room.ico'
     foreach ($file in Get-ChildItem -LiteralPath (Join-Path $appRoot 'lib') -Filter '*.cjs' -File) { Add-PayloadFile $file.FullName ('lib/' + $file.Name) }

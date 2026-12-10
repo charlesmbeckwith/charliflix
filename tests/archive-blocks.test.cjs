@@ -22,7 +22,7 @@ const schedule = (rows = items()) => archive.parseManifest(manifest(rows), archi
 function fixture(t, options = {}) {
   let now = epoch + 3000, data = options.manifest || manifest();
   const requests = [];
-  const provider = new ChannelProvider({ verifyDns: false, now: () => now, sourceTtlMs: options.sourceTtlMs ?? 5 * 60_000,
+  const provider = new ChannelProvider({ archiveScheduleLoader: source => source.loadSpelunkrSchedule(), verifyDns: false, now: () => now, sourceTtlMs: options.sourceTtlMs ?? 5 * 60_000,
     fetchImpl: async (url, init) => {
       requests.push({ url, init });
       if (url === archive.LINEUP_URL) return Response.json(options.lineup || lineup());
@@ -116,7 +116,7 @@ test('missing, redirected, malformed and oversized optional descriptions fail so
 
 test('optional details retain public-DNS checks and never fetch when the source resolves privately', async t => {
   let lookups = 0;
-  const requests = [], provider = new ChannelProvider({ now: () => epoch + 3000,
+  const requests = [], provider = new ChannelProvider({ archiveScheduleLoader: source => source.loadSpelunkrSchedule(), now: () => epoch + 3000,
     resolveHost: async () => [{ address: ++lookups <= 2 ? '8.8.8.8' : '127.0.0.1' }],
     fetchImpl: async url => { requests.push(url); return Response.json(url === archive.LINEUP_URL ? lineup() : manifest()); } });
   t.after(() => provider.close());

@@ -27,11 +27,18 @@ test('desktop packages include reviewed JSON configuration required by backend m
   const sources = fs.readdirSync(path.join(root, 'lib')).filter(name => name.endsWith('.cjs')).map(name => read('lib/' + name));
   const configs = [...new Set(sources.flatMap(source => [...source.matchAll(/require\(['"]\.\.\/config\/([^'"]+\.json)['"]\)/g)].map(match => match[1])))];
   assert(configs.includes('catalog.json'), 'the reviewed channel catalog must be part of the runtime contract');
+  assert(configs.includes('adult-swim-recordings.json'), 'the original-broadcast recording catalog must be part of the runtime contract');
   const windows = read('desktop/Package-Windows.ps1').replaceAll('\\', '/');
   const macBuild = read('mac/build_macos.py'), macAudit = read('mac/audit_archive.py');
   for (const file of configs) {
     assert(windows.includes(`'config/${file}'`), `Windows omits backend config ${file}`);
     assert(macBuild.includes(`root / "config" / "${file}"`), `Mac build omits backend config ${file}`);
     assert(macAudit.includes(`root / "config" / "${file}"`), `Mac audit omits backend config ${file}`);
+  }
+  const androidBuild = read('android/build.py'), androidAudit = read('android/audit.py');
+  assert(androidBuild.includes("('config', '*.json')"), 'Android must include every reviewed backend JSON configuration');
+  assert(androidBuild.includes("('lib', '*.cjs')"), 'Android must include the backend recording module');
+  for (const file of ['config/adult-swim-recordings.json', 'lib/adult-swim-recordings.cjs']) {
+    assert(androidAudit.includes(`'${file}'`), `Android audit does not independently require ${file}`);
   }
 });

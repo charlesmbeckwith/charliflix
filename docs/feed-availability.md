@@ -8,9 +8,9 @@ Checked October 28, 2026 (America/Los_Angeles). These observations can change wh
 | --- | --- |
 | ABC, CBS, NBC, FOX | Player 1, Player 2, CDNLiveTV |
 | Cartoon Network, Comedy Central, FX, FXX, AMC, CW | Player 1, Player 2 |
-| Adult Swim Archive | Public recordings listed by Spelunkr channel 54, on Charliflix's own rotation |
+| Adult Swim Archive | Reviewed original broadcast tapes from Internet Archive, on Charliflix's own rotation |
 
-The archive addition was checked November 13, 2026. It uses Spelunkr's public recording manifest and Internet Archive's ranged MP4 playback, rather than an HLS feed. Sampled video was H.264 640×480 with non-silent stereo AAC. Guide entries and scheduled switches follow Charliflix's rotation, which differs from Spelunkr's bump-card and music scheduling. Public availability is not rights clearance. The original network-feed observations below remain dated October 28.
+The original archive adapter was checked November 13, 2026; its sampled video was H.264 640×480 with non-silent stereo AAC. As of December 9, the runtime uses a [reviewed local catalog](adult-swim-recordings.md), including original tapes discovered through Spelunkr and additional Internet Archive collections. Full file durations replace upstream clip trims. Known recreations and sources without sufficient off-air provenance are excluded. New source metadata and selected small range responses were checked; this does not establish complete playback or independent historical authenticity for every tape. Guide entries and scheduled switches follow Charliflix's own rotation. Public availability is not rights clearance. The original network-feed observations below remain dated October 28.
 
 The original site's Players 1, 3 and 7 use the same primary embed. Player 2 uses the alternate already integrated in Charliflix. The three remaining player slots vary by channel, so a Cartoon Network-only test was insufficient to assess the whole lineup.
 

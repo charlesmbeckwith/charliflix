@@ -1,8 +1,12 @@
 """Exercise the ELF gate with small in-memory fixtures, including corrupt input."""
 import struct
+import hashlib
+import io
+import json
 import unittest
+import zipfile
 
-from audit import audit_elf
+from audit import audit_elf, audit_player_files, REQUIRED_PLAYER_FILES
 
 
 def elf(needed=('libc.so',), alignment=16384):
@@ -63,6 +67,41 @@ class NativeAuditTests(unittest.TestCase):
             audit_elf(elf(), 'libcharliflix.so')
         with self.assertRaises(RuntimeError):
             audit_elf(elf(), 'unexpected.so')
+
+
+class PlayerPayloadAuditTests(unittest.TestCase):
+    def archive(self, files, manifest=None):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, 'w') as archive:
+            archive.writestr('assets/player-files.json', json.dumps(list(files) if manifest is None else manifest))
+            for name, contents in files.items():
+                archive.writestr('assets/player/' + name, contents)
+        output.seek(0)
+        return zipfile.ZipFile(output)
+
+    def test_accepts_complete_catalog_and_verifies_its_bytes(self):
+        files = {name: ('fixture ' + name).encode() for name in REQUIRED_PLAYER_FILES}
+        hashes = {name: hashlib.sha256(contents).hexdigest() for name, contents in files.items()}
+        with self.archive(files) as archive:
+            audit_player_files(archive, hashes)
+        files['config/adult-swim-recordings.json'] = b'changed catalog'
+        with self.archive(files) as archive, self.assertRaisesRegex(RuntimeError, 'Embedded source hash mismatch'):
+            audit_player_files(archive, hashes)
+
+    def test_rejects_self_consistent_manifest_without_required_catalog_or_module(self):
+        for missing in ['config/adult-swim-recordings.json', 'lib/adult-swim-recordings.cjs']:
+            with self.subTest(missing=missing):
+                files = {name: b'fixture' for name in REQUIRED_PLAYER_FILES if name != missing}
+                hashes = {name: hashlib.sha256(contents).hexdigest() for name, contents in files.items()}
+                with self.archive(files) as archive, self.assertRaisesRegex(RuntimeError, 'missing required'):
+                    audit_player_files(archive, hashes)
+
+    def test_rejects_duplicate_or_mismatched_source_manifest(self):
+        files = {name: b'fixture' for name in REQUIRED_PLAYER_FILES}
+        hashes = {name: hashlib.sha256(contents).hexdigest() for name, contents in files.items()}
+        for manifest in [list(files) + ['server.cjs'], ['server.cjs'], {'server.cjs': True}]:
+            with self.subTest(manifest=manifest), self.archive(files, manifest) as archive, self.assertRaisesRegex(RuntimeError, 'manifest does not match'):
+                audit_player_files(archive, hashes)
 
 
 if __name__ == '__main__':
