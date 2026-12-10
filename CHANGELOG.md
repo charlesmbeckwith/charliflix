@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.28
+
+- Added What’s new in Settings and on the desktop version number. Open a themed, scrollable view of the running version and recent feature highlights without leaving the player.
+- Bundle release highlights with the app so hosted, desktop and Android editions show notes for their own version without a GitHub request. Back and Escape dismiss the notes before Settings, and opening notes preserves playback.
+
 ## 0.3.27
 
 - Simplified the lineup introduction to “The Lineup” and “Pick a channel. Any channel”.

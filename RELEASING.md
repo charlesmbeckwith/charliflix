@@ -3,7 +3,7 @@
 The root `package.json` version is the source of truth for the interface, both desktop packages and the Android APK.
 
 1. Update the stable `X.Y.Z` version in `package.json` and the two root version entries in `package-lock.json`.
-2. Update `CHANGELOG.md`, then run `npm ci` and `npm test`.
+2. Update `CHANGELOG.md` and prepend concise user-facing highlights for that version to `config/release-notes.json` (newest first, up to eight versions). These appear in **What’s new** in Settings and when clicking the desktop version number. Keep the current version first; the version-metadata test checks it. Then run `npm ci` and `npm test`.
 3. Commit the change to `main`, create the matching `vX.Y.Z` tag, and push the commit and tag.
 4. GitHub Actions tests the source, builds the Windows installer/update packages, both desktop archives and the signed Android ARM64 APK, and publishes them with `SHA256SUMS` after successful builds.
 

@@ -49,11 +49,11 @@ def audit(root: Path, application_tests: int, archive_path: Path | None = None) 
             raise ValueError("Archive runtime metadata differs from package.json")
 
         source_hashes = {}
-        source_files = [root / "server.cjs", root / "mac" / "main.cjs", root / "mac" / "runtime.cjs", root / "mac" / "preload.cjs", root / "mac" / "updates.cjs", root / "config" / "channels.json", root / "config" / "catalog.json", root / "config" / "adult-swim-recordings.json"]
+        source_files = [root / "server.cjs", root / "mac" / "main.cjs", root / "mac" / "runtime.cjs", root / "mac" / "preload.cjs", root / "mac" / "updates.cjs", root / "config" / "channels.json", root / "config" / "catalog.json", root / "config" / "adult-swim-recordings.json", root / "config" / "release-notes.json"]
         if (root / "LICENSE").is_file():
             source_files.append(root / "LICENSE")
         source_files.extend((root / "lib").glob("*.cjs"))
-        source_files.extend(root / "public" / name for name in ("app.js", "android-controls.js", "channel-library.js", "player-controls.js", "archive-ui.js", "profile-sync.js", "profile-ui.js", "viewing-stats.js", "stats-ui.js", "watch-history.js", "settings-ui.js", "scroll-text.js", "guide-model.js", "guide-ui.js", "styles.css", "index.html", "favicon.svg"))
+        source_files.extend(root / "public" / name for name in ("app.js", "android-controls.js", "channel-library.js", "player-controls.js", "archive-ui.js", "profile-sync.js", "profile-ui.js", "viewing-stats.js", "stats-ui.js", "watch-history.js", "settings-ui.js", "release-notes-ui.js", "scroll-text.js", "guide-model.js", "guide-ui.js", "styles.css", "index.html", "favicon.svg"))
         source_files.extend(root / "node_modules" / dependency / name for dependency in ("hls.js", "pngjs") for name in ("LICENSE", "package.json"))
         source_files.append(root / "node_modules" / "hls.js" / "dist" / "hls.min.js")
         source_files.extend((root / "node_modules" / "pngjs" / "lib").glob("*.js"))

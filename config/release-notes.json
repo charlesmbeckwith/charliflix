@@ -1,0 +1,33 @@
+[
+  {
+    "version": "0.3.28",
+    "title": "Catch up with Charliflix",
+    "features": [
+      "Open What’s new in Settings to see your version and recent features.",
+      "On desktop, you can also click the version number beside the update controls."
+    ]
+  },
+  {
+    "version": "0.3.27",
+    "title": "Your theme, everywhere",
+    "features": [
+      "The Guide, programme cards and scheduled switches now follow your selected theme color. White uses neutral grays.",
+      "A simpler welcome to your channels: The Lineup. Pick a channel. Any channel."
+    ]
+  },
+  {
+    "version": "0.3.26",
+    "title": "More original Adult Swim",
+    "features": [
+      "More original broadcast recordings, including additional tapes from 2002, 2003 and 2004, kept intact with commercials and bumps.",
+      "Browse blocks by title, year and known genres. Enable Advanced Adult Swim Playback Controls in Settings to explore."
+    ]
+  },
+  {
+    "version": "0.3.25",
+    "title": "Archive controls at a tap",
+    "features": [
+      "With advanced Adult Swim controls enabled, use the button beside Fit to collapse or restore the archive controls while you watch."
+    ]
+  }
+]

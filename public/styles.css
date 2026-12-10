@@ -137,6 +137,8 @@ body[data-playback=playing] .live-button{color:var(--accent)}
 .topbar-tools{display:flex;align-items:center;gap:24px}
 .update-control{display:flex;align-items:center;gap:9px}
 .app-version{font-size:10px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.app-version-button{border:0;background:transparent;padding:7px 3px;border-radius:5px;white-space:nowrap}
+.app-version-button:hover{color:var(--accent-text);background:var(--accent-panel)}
 .update-button{font-size:11px;color:var(--accent-text);background:var(--accent-panel);border:1px solid var(--accent-border);border-radius:6px;padding:7px 10px;white-space:nowrap}
 .update-button:hover{background:var(--accent-panel-hover);color:var(--accent-text)}
 .update-result{flex-shrink:0;max-height:25dvh;overflow:auto;display:flex;align-items:baseline;justify-content:flex-end;gap:12px;padding:12px 0 0;color:var(--dim);font-size:11px;line-height:1.5;text-align:right}
@@ -498,6 +500,16 @@ body{background:radial-gradient(ellipse at 75% 0,var(--accent-glow),transparent 
 .settings-clear-confirm>div{display:flex;gap:8px;flex-wrap:wrap}
 .settings-status{margin:18px 0 0;font-size:12px;line-height:1.6;color:var(--accent-text)}
 .settings-status:empty{display:none}
+.settings-whats-new{width:100%;min-height:44px;text-align:left}
+.release-notes-version{font-size:12px;line-height:1.6;color:var(--dim);margin:8px 0 0}
+.release-notes-content{scrollbar-color:var(--scrollbar) transparent;overflow-wrap:anywhere}
+.release-notes-entry+.release-notes-entry{border-top:1px solid var(--line);margin-top:24px;padding-top:24px}
+.release-notes-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:19px;font-variant-numeric:tabular-nums}
+.release-notes-current{font-size:10px;font-weight:550;line-height:1.5;padding:3px 8px;border:1px solid var(--accent-border);border-radius:20px;color:var(--accent-text);background:var(--accent-panel)}
+.release-notes-title{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--accent-text)}
+.release-notes-entry ul{padding-left:20px;margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+.release-notes-entry li+li{margin-top:8px}
+.release-notes-empty{color:var(--dim);font-size:13px;line-height:1.7;margin:0}
 .settings-open{flex-shrink:0}
 .episode-dialog{padding-bottom:18px;overflow-y:auto;overscroll-behavior:contain}
 .episode-header{overflow-wrap:anywhere}

@@ -18,7 +18,8 @@ NATIVE_DEPENDENCIES = {
     'libc++_shared.so': frozenset({'libc.so', 'libm.so', 'libdl.so'}),
 }
 REQUIRED_PLAYER_FILES = frozenset({'server.cjs', 'package.json', 'android-entry.cjs',
-                                   'config/adult-swim-recordings.json', 'lib/adult-swim-recordings.cjs'})
+                                   'config/adult-swim-recordings.json', 'lib/adult-swim-recordings.cjs',
+                                   'config/release-notes.json', 'public/release-notes-ui.js'})
 
 
 def audit_player_files(archive, recorded_hashes):
