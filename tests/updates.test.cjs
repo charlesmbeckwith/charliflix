@@ -101,7 +101,19 @@ test('version metadata is local, source-controlled package version, and update r
   t.after(() => { server.closeAllConnections(); server.close(); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const response = await fetch(`${base}/api/version`);
-  assert.deepEqual(await response.json(), { version: require('../package.json').version, repository: 'charlesmbeckwith/charliflix', latestReleasePage: 'https://github.com/charlesmbeckwith/charliflix/releases/latest' });
+  const metadata = await response.json();
+  assert.deepEqual(metadata, { version: require('../package.json').version, repository: 'charlesmbeckwith/charliflix', latestReleasePage: 'https://github.com/charlesmbeckwith/charliflix/releases/latest', releaseNotes: require('../config/release-notes.json') });
+  assert.equal(metadata.releaseNotes[0].version, metadata.version, 'each release must include current feature highlights');
+  assert(metadata.releaseNotes.length > 0 && metadata.releaseNotes.length <= 8);
+  const seen = new Set();
+  for (const [index, release] of metadata.releaseNotes.entries()) {
+    assert.equal(compareVersions(release.version, metadata.version) <= 0, true);
+    assert(!seen.has(release.version)); seen.add(release.version);
+    if (index) assert(compareVersions(metadata.releaseNotes[index - 1].version, release.version) > 0, 'release highlights must be newest first');
+    assert.equal(typeof release.title, 'string'); assert(release.title.length > 0 && release.title.length <= 120);
+    assert(Array.isArray(release.features) && release.features.length > 0 && release.features.length <= 8);
+    for (const feature of release.features) assert(typeof feature === 'string' && feature.trim().length > 0 && feature.length <= 600);
+  }
   assert.match(response.headers.get('content-security-policy'), /connect-src 'self'/);
   assert.equal(calls, 0, 'reading version metadata does not check GitHub');
   assert.equal((await fetch(`${base}/api/updates`, { method: 'HEAD' })).status, 405);

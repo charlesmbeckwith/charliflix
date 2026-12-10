@@ -98,7 +98,7 @@ async function checkPlayer(bridge, runtime) {
   assert.equal(path.resolve(health.directory), root); assert.equal(health.port, Number(url.port));
   assert(Number.isInteger(health.pid));
   backends.push({ port: health.port, pid: health.pid, runtimeDirectory: runtime });
-  for (const [resource, mime] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/profile-sync.js', 'text/javascript'], ['/profile-ui.js', 'text/javascript'], ['/archive-ui.js', 'text/javascript'], ['/watch-history.js', 'text/javascript'], ['/viewing-stats.js', 'text/javascript'], ['/stats-ui.js', 'text/javascript'], ['/settings-ui.js', 'text/javascript'], ['/scroll-text.js', 'text/javascript'], ['/guide-model.js', 'text/javascript'], ['/guide-ui.js', 'text/javascript'], ['/styles.css', 'text/css'], ['/node_modules/hls.js/dist/hls.min.js', 'text/javascript']]) {
+  for (const [resource, mime] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/profile-sync.js', 'text/javascript'], ['/profile-ui.js', 'text/javascript'], ['/archive-ui.js', 'text/javascript'], ['/watch-history.js', 'text/javascript'], ['/viewing-stats.js', 'text/javascript'], ['/stats-ui.js', 'text/javascript'], ['/settings-ui.js', 'text/javascript'], ['/release-notes-ui.js', 'text/javascript'], ['/scroll-text.js', 'text/javascript'], ['/guide-model.js', 'text/javascript'], ['/guide-ui.js', 'text/javascript'], ['/styles.css', 'text/css'], ['/node_modules/hls.js/dist/hls.min.js', 'text/javascript']]) {
     const response = await request(ready.url, resource);
     assert.equal(response.status, 200, `${resource} must be present in the installed payload.`);
     assert(response.type.startsWith(mime)); assert(response.body.length > 100);

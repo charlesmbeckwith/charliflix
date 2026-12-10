@@ -132,8 +132,9 @@
   });
   const versionReady=fetch('/api/version').then(response => { if (!response.ok) throw new Error('Version unavailable.'); return response.json(); }).then(data => {
     if (typeof data.version === 'string' && /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(data.version)) $('app-version').textContent = `v${data.version}`;
+    window.CharliflixReleaseNotes?.setMetadata(data);
     return data.hosted===true;
-  }).catch(()=>window.location?.protocol==='https:').then(hosted=>{
+  }).catch(()=>{window.CharliflixReleaseNotes?.setMetadata(null);return window.location?.protocol==='https:';}).then(hosted=>{
     if(hosted){hostedMode=true;$('check-updates').hidden=true;$('sign-out').hidden=false;$('update-result').hidden=true;armHostedSessionCheck(true);}
     return initializeProfile(Boolean(hosted));
   });
@@ -291,7 +292,7 @@
   window.charliflixSetPictureInPicture=(enabled,options={})=>{
     pictureInPicture=enabled===true;
     webPictureInPicture=pictureInPicture&&options.native===false;
-    if(pictureInPicture){archiveUI?.close();window.CharliflixStatsUI?.close();window.CharliflixPlayerControls?.close();window.CharliflixSettings?.close();libraryController?.closeAll();for(let i=0;i<2&&guideController?.isOpen();i++)guideController.close();}
+    if(pictureInPicture){archiveUI?.close();window.CharliflixReleaseNotes?.close();window.CharliflixStatsUI?.close();window.CharliflixPlayerControls?.close();window.CharliflixSettings?.close();libraryController?.closeAll();for(let i=0;i<2&&guideController?.isOpen();i++)guideController.close();}
     document.body.classList.toggle('picture-in-picture',pictureInPicture&&!webPictureInPicture);
     document.body.classList.toggle('web-picture-in-picture',webPictureInPicture);
     if(!pictureInPicture)window.CharliflixScrollText?.refresh();
@@ -738,11 +739,12 @@
   $('volume').addEventListener('input',event=>{video.volume=Number(event.target.value)/100;video.muted=video.volume===0;state.volume=video.volume;state.muted=video.muted;saveAudio();updateAudio();});
   $('go-live').addEventListener('click',()=>{if(archivePlayback){returnArchiveRotation();return;}const position=livePosition();if(Number.isFinite(position)){resetWatchSample();video.currentTime=position;state.lastTime=position;state.lastProgressAt=Date.now();}updateSeekControls();tryPlay(true);});
   $('theater').addEventListener('click',()=>setTheater(!theater));
-  window.charliflixBack=()=>{if(profileUI?.close())return true;if(window.CharliflixStatsUI?.isOpen())return window.CharliflixStatsUI.close();if(archiveUI?.close())return true;if(window.CharliflixPlayerControls?.close())return true;if(libraryController?.isOpen())return libraryController.close();if(window.CharliflixSettings?.isOpen()){window.CharliflixSettings.close();return true;}if(guideController?.isOpen()){guideController.close();return true;}if(theater){setTheater(false);return true;}return false;};
+  window.charliflixBack=()=>{if(profileUI?.close())return true;if(window.CharliflixReleaseNotes?.close())return true;if(window.CharliflixStatsUI?.isOpen())return window.CharliflixStatsUI.close();if(archiveUI?.close())return true;if(window.CharliflixPlayerControls?.close())return true;if(libraryController?.isOpen())return libraryController.close();if(window.CharliflixSettings?.isOpen()){window.CharliflixSettings.close();return true;}if(guideController?.isOpen()){guideController.close();return true;}if(theater){setTheater(false);return true;}return false;};
   document.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.repeat)return;
     if(event.isComposing)return;
     if(profileUI?.isOpen()){if(event.key==='Escape'){event.preventDefault();profileUI.close();}return;}
+    if(window.CharliflixReleaseNotes?.isOpen()){if(event.key==='Escape'){event.preventDefault();window.CharliflixReleaseNotes.close();}return;}
     if(overlayControls()&&document.body.classList.contains('controls-hidden'))showTheaterControls();
     if(window.CharliflixStatsUI?.isOpen()){if(event.key==='Escape'){event.preventDefault();window.CharliflixStatsUI.close();}return;}
     if(archiveUI?.isOpen()){if(event.key==='Escape'){event.preventDefault();archiveUI.close();}return;}
