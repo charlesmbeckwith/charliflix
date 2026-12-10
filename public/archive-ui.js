@@ -3,6 +3,17 @@
   const cleanText = (value, limit = 200) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, limit) : '';
   const validId = value => typeof value === 'string' && /^[a-f0-9]{24}$/.test(value);
   const finite = value => typeof value === 'number' && Number.isFinite(value);
+  const genreLabels = Object.freeze({ comedy: 'Comedy', anime: 'Anime', action: 'Action', mixed: 'Mixed' });
+  function normalizeRecordingMetadata(block) {
+    const recordingType = block.recordingType === 'original-broadcast' ? 'original-broadcast' : null;
+    const genres = Array.isArray(block.genres) ? [...new Set(block.genres.filter(value => typeof value === 'string' && Object.prototype.hasOwnProperty.call(genreLabels, value)))].slice(0, 4) : [];
+    return { recordingType, genres };
+  }
+  function recordingLabels(block) {
+    return [block.recordingType === 'original-broadcast' ? 'Original broadcast' : '', block.year,
+      block.genres.length ? block.genres.map(value => genreLabels[value]).join(' / ') : block.recordingType === 'original-broadcast' ? 'Genre unclassified' : '',
+      formatTime(block.duration) ].filter(Boolean);
+  }
   function formatTime(value) {
     const total = Math.floor(finite(value) ? Math.max(0, value) : 0), hours = Math.floor(total / 3600), minutes = Math.floor(total % 3600 / 60), seconds = total % 60;
     return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}` : `${minutes}:${String(seconds).padStart(2, '0')}`;
@@ -79,8 +90,9 @@
     function renderBlock(block) {
       const button = node('button', 'archive-block'); button.type = 'button'; button.dataset.archiveBlock = block.id;
       button.setAttribute('aria-current', String(block.id === snapshot.blockId));
-      button.setAttribute('aria-label', `Play ${block.title} from the beginning${block.year ? `, ${block.year}` : ''}, ${formatTime(block.duration)}`);
-      const name = node('strong', 'archive-block-title', block.title), meta = node('span', 'archive-block-meta', [block.year, formatTime(block.duration), 'Play from beginning'].filter(Boolean).join(' · '));
+      const labels = recordingLabels(block);
+      button.setAttribute('aria-label', `Play ${block.title} from the beginning, ${labels.join(', ')}`);
+      const name = node('strong', 'archive-block-title', block.title), meta = node('span', 'archive-block-meta', [...labels, 'Play from beginning'].join(' · '));
       button.append(name, meta);
       if (block.description) { const description = node('span', 'archive-block-description', block.description); description.title = block.description; button.append(description); }
       results.append(button); rows.set(block.id, button);
@@ -115,11 +127,11 @@
         if (previous && data.nextCursor === previous) throw new Error('cursor');
         const blocks = data.blocks.map(block => {
           if (!validId(block?.id) || !cleanText(block.title) || !finite(block.duration) || block.duration <= 0 || block.duration > 172800) throw new Error('invalid');
-          return { id: block.id, title: cleanText(block.title), description: cleanText(block.description, 4000), year: Number.isInteger(block.year) && block.year >= 1900 && block.year <= 2200 ? block.year : null, duration: block.duration };
+          return { id: block.id, title: cleanText(block.title), description: cleanText(block.description, 4000), year: Number.isInteger(block.year) && block.year >= 1900 && block.year <= 2200 ? block.year : null, duration: block.duration, ...normalizeRecordingMetadata(block) };
         });
         for (const block of blocks) if (!rows.has(block.id)) renderBlock(block);
         revision = String(data.revision); cursor = data.nextCursor; more.hidden = !cursor; more.textContent = 'Load more';
-        status.textContent = rows.size ? `${rows.size}${Number.isSafeInteger(data.total) && data.total >= rows.size ? ` of ${data.total}` : ''} archive blocks` : 'No blocks match. Try another title, description or year.';
+        status.textContent = rows.size ? `${rows.size}${Number.isSafeInteger(data.total) && data.total >= rows.size ? ` of ${data.total}` : ''} archive recordings` : 'No recordings match. Try another title, description, genre or year.';
       } catch (error) {
         if (!disposed && current === generation && dialog.open && error.name !== 'AbortError') { failed = true; cursor = previous; status.textContent = 'Couldn’t load archive blocks. Try again.'; more.hidden = false; more.textContent = 'Try again'; }
       } finally { if (current === generation) { loading = false; more.disabled = false; if (request === controller) request = null; } }

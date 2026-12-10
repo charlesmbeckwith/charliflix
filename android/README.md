@@ -32,7 +32,7 @@ Closing PiP, or fully backgrounding without it, pauses playback and browser time
 
 Settings includes six saved accent colors and watched-history management. Identified episodes can be marked watched from guide details (long press), and roughly 80% unique playback coverage marks them automatically. History stays in this app's WebView storage across normal APK updates with the same package and signer. Install over the existing app; uninstalling or clearing app data removes history and preferences. Reference guide listings may differ from the feed; unidentified archive blocks are not treated as individual episodes.
 
-Adult Swim Archive uses the public recording list from [Spelunkr channel 54](https://spelunkr.tv/) and **Charliflix's own rotation**. Its timing differs from Spelunkr's player. Current titles, approximately 24 hours of archive listings and scheduled switches describe that rotation. Source availability and technical checks are not rights clearance.
+Adult Swim Archive uses a [reviewed catalog of original broadcast recordings](../docs/adult-swim-recordings.md) and **Charliflix's own rotation**. Accepted tapes remain intact, with commercials and later recorded programming; recreations and insufficiently evidenced sources are excluded. Current titles, approximately 24 hours of archive listings and scheduled switches describe this rotation, not the original broadcast schedule or Spelunkr's timing. Source availability and technical checks are not rights clearance.
 
 ## Runtime and application boundaries
 

@@ -133,6 +133,35 @@ test('block metadata is rendered as text and no arbitrary IDs or media URLs reac
   p.select();await p.flush();assert.deepEqual(p.calls.select,[id(1)]);
 });
 
+test('original recordings show known genres and their full tape duration without changing selection or seek bounds',async()=>{
+  const recording={...block(1),title:'Original 2004 tape',recordingType:'original-broadcast',genres:['comedy','anime','mixed','comedy'],year:2004,duration:31094.16,trimStart:0,trimEnd:31094.16};
+  const p=fixture({fetch:()=>reply({blocks:[recording],nextCursor:null,total:1,revision:'r1'})});
+  p.open();await p.flush();const row=p.get('archive-blocks-results').children[0],meta=row.children[1].textContent;
+  assert.match(meta,/Original broadcast · 2004 · Comedy \/ Anime \/ Mixed · 8:38:14/);
+  assert.equal((meta.match(/Comedy/g)||[]).length,1);
+  assert.match(row.attributes['aria-label'],/Original broadcast, 2004, Comedy \/ Anime \/ Mixed, 8:38:14/);
+  p.select();await p.flush();assert.deepEqual(p.calls.select,[id(1)]);assert.deepEqual(p.calls.seek,[]);
+  p.ui.update(active({mode:'block',duration:recording.duration,position:0}));
+  assert.equal(p.get('archive-scrubber').max,'31094.16');
+  p.input(recording.duration);p.get('archive-scrubber').emit('change');
+  assert.deepEqual(p.calls.seek,[recording.duration],'the complete recording remains seekable through its exact endpoint');
+});
+
+test('unknown provenance and malformed genre metadata cannot invent labels or inject markup',async()=>{
+  const records=[
+    {...block(1),recordingType:'original-broadcast',genres:[null,{},'<img src=x>', '__proto__','constructor']},
+    {...block(2),recordingType:'<b>original-broadcast</b>',genres:'comedy',sourceLabel:'<script>bad()</script>'},
+    {...block(3),recordingType:'original-broadcast',genres:['action','unverified genre']},
+  ];
+  const p=fixture({fetch:()=>reply({blocks:records,nextCursor:null,total:3,revision:'r1'})});
+  p.open();await p.flush();const rows=p.get('archive-blocks-results').children;
+  assert.match(rows[0].children[1].textContent,/Original broadcast · 2007 · Genre unclassified/);
+  assert.doesNotMatch(rows[1].children[1].textContent,/Original broadcast|Comedy|script|<b>/);
+  assert.match(rows[2].children[1].textContent,/Original broadcast · 2007 · Action/);
+  for(const row of rows){assert.equal(row.children[1].children.length,0);assert.doesNotMatch(row.children[1].textContent,/__proto__|constructor|unverified genre|<img/);}
+  assert.equal(rows.length,3,'bad optional metadata does not break a valid recording page');
+});
+
 test('Escape/cancel restore focus, hiding controls closes the modal, and destroy aborts work and removes all interactions',async()=>{
   const p=fixture();p.open();await p.flush();
   const escape=p.dialog.emit('keydown',{key:'Escape'});assert.equal(escape.defaultPrevented,true);assert.equal(escape.propagationStopped,true);assert.equal(p.ui.isOpen(),false);
